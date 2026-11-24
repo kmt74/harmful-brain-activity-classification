@@ -1,6 +1,6 @@
 # Kế hoạch nhóm 5 người trong 15 ngày
 
-**Thời gian:** 24/11–08/12/2026 (ngày 1 đến ngày 15, tính cả hai đầu). Tên người phụ trách sẽ thay cho TV1–TV5 khi nhóm cung cấp GitHub username. Mỗi người sở hữu một mảng chính và phải review ít nhất một PR của người khác.
+**Thời gian:** 24/11–08/12/2026 (ngày 1 đến ngày 15, tính cả hai đầu). Nhóm thay TV1–TV5 bằng tên người phụ trách thực tế. Mỗi người sở hữu một mảng chính và review ít nhất một PR của người khác.
 
 ## Phân công
 

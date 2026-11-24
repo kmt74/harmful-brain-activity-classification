@@ -45,7 +45,7 @@ runs/             Checkpoint, log, dự đoán, không được Git theo dõi
 
 ## Phân công và mốc thời gian
 
-Xem [kế hoạch 5 thành viên trong 15 ngày](docs/TEAM_PLAN.md). Mỗi thành viên có một issue riêng; người phụ trách được điền bằng GitHub username của nhóm khi có danh sách.
+Xem [kế hoạch 5 thành viên trong 15 ngày](docs/TEAM_PLAN.md). Nhóm thay TV1–TV5 bằng tên người phụ trách thực tế khi chốt phân công.
 
 ## Tài liệu tham khảo
 
