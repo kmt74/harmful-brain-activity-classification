@@ -20,23 +20,29 @@ Bài tập lớn môn **Khoa học thần kinh** dựa trên cuộc thi [HMS –
 
 Tải trực tiếp tại [Kaggle Data](https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/data) sau khi đăng nhập và đáp ứng điều kiện của Kaggle. Cần `train.csv`, `train_eegs/` và `train_spectrograms/`; có thể bắt đầu với `train.csv` và một tập con spectrogram để kiểm tra pipeline. **Không commit dữ liệu, checkpoint hoặc khóa API lên GitHub.** Xem [hướng dẫn dữ liệu](docs/DATA.md).
 
-## Bắt đầu
+## Chạy baseline
 
 ```powershell
 python -m venv .venv
 .venv\Scripts\python.exe -m pip install -e .
 .venv\Scripts\python.exe scripts/audit_metadata.py --csv data/raw/train.csv
+.venv\Scripts\python.exe scripts/plot_metadata.py --csv data/raw/train.csv --out reports/figures
 .venv\Scripts\python.exe scripts/make_folds.py --csv data/raw/train.csv --out data/processed/train_folds.csv
+.venv\Scripts\python.exe scripts/extract_features.py --csv data/raw/train.csv --eeg-dir data/raw/train_eegs --out data/processed/eeg_features.parquet
+.venv\Scripts\python.exe scripts/train_baseline.py --split val
 ```
 
-Hai script đầu chỉ kiểm kê nhãn và tạo fold, **chưa huấn luyện mô hình**. Mọi bước huấn luyện tiếp theo phải dùng `train_folds.csv` và ghi cấu hình thí nghiệm vào `runs/`.
+Để kiểm tra pipeline với ít dữ liệu, thêm `--max-rows 100` ở lệnh trích đặc trưng; tập con quá nhỏ có thể không đủ bệnh nhân hoặc lớp để huấn luyện. Kết quả validation được lưu tại `runs/baseline/metrics_val.json` và `predictions_val.csv`. Sau khi chốt mô hình, chạy `scripts/train_baseline.py --split test --unlock-test` đúng một lần. Xem [giao thức thực nghiệm](docs/METHODOLOGY.md).
+
+Các script chỉ cung cấp **baseline phổ tần từ EEG thô**. Nhóm cần chạy trên dữ liệu thật, kiểm tra thời gian xử lý và tự phát triển CNN cùng phân tích khoa học thần kinh. Đầu vào là một nhãn xác suất gồm sáu lớp hoạt động EEG, không phải sáu bệnh đồng thời.
 
 ## Cấu trúc
 
 ```text
 docs/             Giao thức, dữ liệu, kế hoạch, báo cáo và nguồn tham khảo
-scripts/          Công cụ kiểm kê dữ liệu và chia fold
-src/hms_eeg/      Mã chung và mô hình do nhóm phát triển
+scripts/          Kiểm kê, chia fold, trích đặc trưng và huấn luyện baseline
+src/hms_eeg/      Chuẩn hóa nhãn, đặc trưng và metric
+tests/            Kiểm tra các bất biến quan trọng bằng dữ liệu tổng hợp
 notebooks/        EDA và hình minh họa, không chứa dữ liệu thô
 reports/          Bản báo cáo và slide cuối cùng
 data/             Dữ liệu tải từ Kaggle, không được Git theo dõi
@@ -46,6 +52,8 @@ runs/             Checkpoint, log, dự đoán, không được Git theo dõi
 ## Phân công và mốc thời gian
 
 Xem [kế hoạch 5 thành viên trong 15 ngày](docs/TEAM_PLAN.md). Nhóm thay TV1–TV5 bằng tên người phụ trách thực tế khi chốt phân công.
+
+Các mẫu để điền sau khi chạy dữ liệu thật: [kiểm kê dữ liệu](docs/data_audit.md), [bối cảnh khoa học thần kinh](docs/neuroscience_background.md), [bảng kết quả](reports/RESULTS_TEMPLATE.md).
 
 ## Tài liệu tham khảo
 

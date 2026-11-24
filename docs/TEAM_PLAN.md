@@ -1,50 +1,50 @@
-# Kế hoạch nhóm 5 người trong 15 ngày
+# Kế hoạch 5 người trong 15 ngày
 
-**Thời gian:** 24/11–08/12/2026 (ngày 1 đến ngày 15, tính cả hai đầu). Nhóm thay TV1–TV5 bằng tên người phụ trách thực tế. Mỗi người sở hữu một mảng chính và review ít nhất một PR của người khác.
+**Thời gian:** 24/11–08/12/2026, tính cả hai đầu. Điền tên nhóm vào TV1–TV5. Mỗi người sở hữu một phần chính, có ít nhất một người khác kiểm tra kết quả trước khi gộp vào `main`.
 
-## Phân công
+## Phần khung đã có trên nhánh `kmnt`
 
-| Thành viên | Phần chính | Đầu ra bắt buộc | Hạn nội bộ |
+- Tài liệu dữ liệu, thuật ngữ, giao thức train/validation/test và khung báo cáo.
+- Script kiểm kê và vẽ hai biểu đồ đầu tiên từ `train.csv`, tạo 5 fold không trùng bệnh nhân, trích đặc trưng phổ tần từ EEG thô.
+- Baseline logistic regression, dự đoán sáu xác suất, KL divergence, macro-F1, confusion matrix và kết quả so với prior lớp.
+- Kiểm tra tự động bằng dữ liệu tổng hợp. **Chưa có kết quả trên dữ liệu HMS thật.**
+
+## Phân công còn lại
+
+| Người | Việc chính | Đầu ra cần bàn giao | Hạn |
 |---|---|---|---|
-| **TV1 – Dữ liệu & tích hợp** | Tải dữ liệu qua Kaggle; kiểm tra schema, lỗi, số bệnh nhân và lớp; tạo fold theo `patient_id`; duy trì quy trình chạy | `docs/data_audit.md`, `data/processed/train_folds.csv` cục bộ, hướng dẫn chạy và PR tích hợp | Ngày 4; tích hợp ngày 13 |
-| **TV2 – Khoa học thần kinh & EDA** | Đọc thuật ngữ ACNS và paper SPaRCNet; giải thích 6 mẫu; vẽ ví dụ tín hiệu, phổ, phân bố lớp/phiếu; rà soát diễn giải y khoa | `docs/neuroscience_background.md`, notebook EDA, 3–5 hình dùng trong báo cáo | Ngày 6; rà soát ngày 13 |
-| **TV3 – Baseline đặc trưng** | Xử lý EEG thô; trích band power/PSD và đặc trưng đơn giản; huấn luyện baseline; lưu xác suất 6 lớp | `src/hms_eeg/features.py`, `src/hms_eeg/baseline.py`, dự đoán theo `label_id`, bảng kết quả | Ngày 10 |
-| **TV4 – Mô hình học sâu** | Dùng spectrogram Kaggle; dựng CNN gọn; thử nhãn consensus so với phân bố phiếu; quản lý checkpoint và log | `src/hms_eeg/spectrogram_model.py`, script train/infer, dự đoán theo `label_id`, ablation nhỏ | Ngày 11 |
-| **TV5 – Đánh giá & báo cáo** | Khóa giao thức và metric; đối chiếu baseline/CNN trên cùng fold; confusion matrix, phân tích lỗi; ghép báo cáo/slide | `src/hms_eeg/evaluation.py`, bảng/biểu đồ, báo cáo và slide cuối | Giao thức ngày 3; bản nháp ngày 13; cuối ngày 15 |
+| **TV1 – Dữ liệu và chạy thử** | Tải dữ liệu HMS theo điều kiện Kaggle; chạy audit/fold/trích đặc trưng; kiểm tra offset, thiếu kênh, lỗi file và thời gian chạy; cố định tập con nếu máy yếu | `docs/data_audit.md`, bảng số người/EEG/đoạn theo fold, log lệnh chạy, tệp đặc trưng cục bộ | Ngày 4; kiểm tra tái lập ngày 13 |
+| **TV2 – Khoa học thần kinh và EDA** | Giải thích sáu mẫu theo ACNS; rà hai biểu đồ metadata đã có; tìm ví dụ EEG/spectrogram và bổ sung phân tích dải tần, mức bất đồng, nhiễu tín hiệu | `docs/neuroscience_background.md`, notebook EDA, 3–5 hình có chú thích và nguồn | Ngày 6; duyệt báo cáo ngày 13 |
+| **TV3 – Baseline và phân tích lỗi** | Chạy baseline có sẵn trên dữ liệu thật; kiểm tra mất cân bằng lớp, xác suất và metric theo lớp; thử tối đa 1–2 cải tiến đã ghi trước (ví dụ thời lượng cửa sổ hoặc mô hình cây) trên validation | Bảng KL/F1/prior, dự đoán validation, biểu đồ lỗi và mô tả cấu hình tốt nhất | Ngày 9; khóa cấu hình ngày 11 |
+| **TV4 – CNN spectrogram** | Xây dataloader theo `spectrogram_label_offset_seconds`; huấn luyện CNN gọn; xuất đúng sáu xác suất và `label_id`; nếu đủ thời gian thử nhãn cứng so với phân bố phiếu | Mã train/infer, log loss, dự đoán validation, checkpoint cục bộ, bảng ablation | Ngày 10; khóa cấu hình ngày 11 |
+| **TV5 – Đánh giá và báo cáo** | Kiểm tra cùng fold và cùng metric cho hai mô hình; tổng hợp kết quả, confusion matrix và 2–3 ca phân tích; ghép báo cáo, slide, bảng đóng góp | Bảng so sánh có mẫu số, báo cáo 10–15 trang, slide 10–12 trang, hướng dẫn chạy lại | Giao thức ngày 3; nháp ngày 13; cuối ngày 15 |
 
-**Phụ thuộc:** TV1 hoàn thành fold trước khi TV3/TV4 huấn luyện; TV5 công bố định dạng dự đoán và metric trước ngày 3; TV2 đưa định nghĩa nhãn để TV3/TV4 diễn giải đúng. TV3 và TV4 dùng cùng tập test đã khóa.
+**Phụ thuộc:** TV1 khóa fold trước khi TV3/TV4 huấn luyện; TV5 cung cấp định dạng dự đoán và metric vào ngày 3; TV2 rà soát giải thích sinh lý thần kinh trong báo cáo. TV3/TV4 chỉ dùng fold 1 để chọn mô hình. Fold 0 chỉ mở ngày 12.
 
-## Lịch làm việc
+## Lịch 15 ngày
 
-| Ngày | Ngày tháng | Mốc chung |
+| Ngày | Ngày tháng | Mốc kiểm tra |
 |---|---|---|
-| 1 | 24/11 | Chốt câu hỏi nghiên cứu, chủ repo, quyền truy cập Kaggle/GitHub, phân người. |
-| 2 | 25/11 | TV1 kiểm kê `train.csv`; TV2 lập tài liệu 6 nhãn; TV5 chốt metric và định dạng dự đoán. |
-| 3 | 26/11 | Chốt giao thức: chia theo bệnh nhân, seed, test fold cố định, không xem test khi chọn mô hình. |
-| 4 | 27/11 | TV1 hoàn thành bảng dữ liệu, fold, kiểm tra rò rỉ; TV3/TV4 chạy smoke test đọc tín hiệu/spectrogram. |
-| 5 | 28/11 | TV2 EDA phân bố nhãn và mức đồng thuận; TV3 dựng trích đặc trưng; TV4 chuẩn bị dataloader. |
-| 6 | 29/11 | Review EDA, ví dụ EEG và PSD; chốt tập con chạy nhanh trên máy nhóm. |
-| 7 | 30/11 | TV3 huấn luyện baseline đầu tiên; TV4 chạy CNN thử trên tập con. |
-| 8 | 01/12 | So sánh kết quả validation; sửa lỗi xử lý và lưu cấu hình thực nghiệm. |
-| 9 | 02/12 | TV3 hoàn thiện baseline; TV4 chạy CNN toàn bộ hoặc tập con đã khai báo rõ. |
-| 10 | 03/12 | Khóa baseline và kết quả validation; TV5 bắt đầu bảng so sánh. |
-| 11 | 04/12 | TV4 hoàn thành CNN, thử nhãn cứng và nhãn phân bố phiếu. |
-| 12 | 05/12 | Đánh giá một lần trên test fold đã khóa; phân tích nhầm lẫn, số phiếu và độ bất định. |
-| 13 | 06/12 | Tích hợp code, báo cáo nháp, slide nháp; review chéo từng phần. |
-| 14 | 07/12 | Chạy lại quy trình từ đầu trên máy khác/Kaggle notebook; sửa lỗi tái lập, diễn tập thuyết trình. |
-| 15 | 08/12 | Chốt repo, báo cáo, slide, bảng phân công đóng góp và bản trình diễn. |
+| 1 | 24/11 | Chốt người phụ trách, quyền truy cập Kaggle, dung lượng và máy chạy; đọc README/giao thức. |
+| 2 | 25/11 | TV1 tải metadata và một số file EEG; chạy audit/fold/feature smoke test. TV2 lập sơ đồ sáu nhãn. |
+| 3 | 26/11 | Khóa seed 42, fold 0/1/2–4, KL chính và định dạng dự đoán; ghi vào báo cáo. |
+| 4 | 27/11 | TV1 hoàn thành audit, kiểm tra rò rỉ và bắt đầu trích đặc trưng toàn bộ hoặc tập con cố định. |
+| 5 | 28/11 | TV2 vẽ phân bố nhãn/phiếu; TV3 chạy baseline đầu tiên; TV4 đọc spectrogram Parquet và kiểm tra offset. |
+| 6 | 29/11 | Review hình EEG, PSD và bất đồng chuyên gia; TV4 hoàn thành dataloader. |
+| 7 | 30/11 | TV3 báo KL/F1 validation và prior; TV4 train CNN trên tập con. |
+| 8 | 01/12 | TV3 phân tích lớp yếu; TV4 chỉnh lỗi đọc spectrogram, log loss và kiểm tra xác suất. |
+| 9 | 02/12 | TV3 chốt tối đa hai cải tiến baseline trên validation; TV5 chuẩn bị bảng so sánh. |
+| 10 | 03/12 | TV4 hoàn thành CNN validation; kiểm tra cùng số mẫu và fold với baseline. |
+| 11 | 04/12 | Chốt cấu hình hai mô hình; nếu đủ tài nguyên hoàn thành thí nghiệm nhãn cứng/phiếu. |
+| 12 | 05/12 | Fit lại trên fold 1–4, đánh giá fold 0 đúng một lần; ghi metric và ca lỗi. |
+| 13 | 06/12 | Tích hợp mã, báo cáo/slide nháp; review chéo phần dữ liệu và diễn giải y khoa. |
+| 14 | 07/12 | Chạy lại theo README trên máy khác hoặc Kaggle Notebook; sửa lỗi tái lập, diễn tập thuyết trình. |
+| 15 | 08/12 | Chốt repo, báo cáo, slide, phân công đóng góp và bản trình diễn. |
 
-## Quy tắc phối hợp
+## Điều kiện hoàn thành
 
-- Mỗi thành viên mở PR vào `main`; PR ghi lệnh chạy, dữ liệu đầu vào, kết quả và giới hạn. Không push trực tiếp kết quả chưa kiểm tra vào `main`.
-- Mỗi mô hình xuất một CSV dự đoán gồm `label_id` và sáu cột xác suất theo thứ tự trong `src/hms_eeg/constants.py`.
-- Dữ liệu, checkpoint và khóa Kaggle giữ cục bộ. Repo chỉ chứa mã, tài liệu, hình đã được phép chia sẻ và bảng kết quả tổng hợp.
-- Nếu máy yếu: ưu tiên baseline và một CNN nhỏ trên tập con đã mô tả; không hy sinh phép chia theo bệnh nhân để lấy điểm đẹp.
-
-## Tiêu chí hoàn thành
-
-1. Người khác chạy được script kiểm kê và tạo fold từ `train.csv`.
-2. Có ít nhất hai mô hình trên cùng test fold và bảng metric đối chiếu.
-3. Có hình EEG/spectrogram và giải thích ít nhất hai trường hợp mô hình nhầm.
-4. Báo cáo nói rõ đây là phân loại **mẫu EEG** ở bệnh nhân nặng, không chẩn đoán nhiều bệnh.
-5. Báo cáo ghi nguồn dữ liệu, tài liệu thuật ngữ, phiên bản thư viện, seed, phần dữ liệu đã dùng và giới hạn nghiên cứu.
+1. Có bảng số bệnh nhân, EEG và đoạn theo từng fold; không có bệnh nhân ở nhiều fold.
+2. Có baseline và CNN trên cùng test fold, kèm KL chính, macro-F1 phụ và prior để đối chiếu.
+3. Có ít nhất hai ca mô hình nhầm được minh họa bằng EEG/spectrogram và giải thích có giới hạn.
+4. Báo cáo ghi rõ phiên bản dữ liệu, số hàng thực dùng, seed, lệnh chạy, môi trường, thời gian huấn luyện và đóng góp từng người.
+5. Kết luận mô tả **sáu mẫu hoạt động EEG**, không suy diễn thành chẩn đoán sáu bệnh riêng biệt.

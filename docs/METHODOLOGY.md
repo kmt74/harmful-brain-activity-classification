@@ -14,7 +14,7 @@ Một hàng trong `train.csv` tương ứng một đoạn EEG có offset và b�
 
 ## Mô hình tối thiểu
 
-1. **Baseline phổ tần:** đọc EEG thô, lọc/chuẩn hóa đã ghi rõ, trích log-PSD/band power và thống kê đơn giản trên các kênh; huấn luyện logistic regression hoặc Random Forest. Nếu mô hình chỉ xuất nhãn cứng, phải chuyển thành xác suất đã hiệu chỉnh hoặc chọn mô hình hỗ trợ `predict_proba`.
+1. **Baseline phổ tần:** `extract_features.py` đọc EEG thô, lấy log band power từ Welch PSD ở 50 giây và 10 giây giữa; `train_baseline.py` điền thiếu, chuẩn hóa và huấn luyện logistic regression trên nhãn consensus. Mọi bước học tham số chỉ fit trên train. Script xuất xác suất sáu lớp, so với baseline dự đoán prior từ phân bố phiếu của train.
 2. **CNN spectrogram:** dùng spectrogram Kaggle, một kiến trúc gọn, seed cố định; xuất sáu xác suất softmax. Giới hạn số epoch và dùng early stopping trên validation.
 3. **Thí nghiệm nhãn:** cùng kiến trúc CNN, đối chiếu cross-entropy với `expert_consensus` và cross-entropy/KL với phân bố phiếu chuẩn hóa. Chỉ làm nếu còn thời gian/tài nguyên; hai mô hình đầu là phạm vi bắt buộc.
 
@@ -24,6 +24,7 @@ Một hàng trong `train.csv` tương ứng một đoạn EEG có offset và b�
 - **Phụ:** macro-F1, balanced accuracy, confusion matrix theo nhãn `expert_consensus`.
 - **Phân tích:** metric theo lớp, số phiếu và độ bất đồng; so sánh hiệu năng với baseline đoán prior lớp.
 - Ghi số người, số EEG và số đoạn trong từng phần train/validation/test. Không trình bày độ chính xác từng đoạn như độ chính xác từng bệnh nhân.
+- `train_baseline.py --split val` fit trên fold 2–4 và đánh giá fold 1; `--split test --unlock-test` fit lại trên fold 1–4 và đánh giá fold 0. Việc mở khóa test là quyết định cuối sau khi chốt phương pháp bằng validation.
 
 ## Kết quả tối thiểu cần nộp
 
