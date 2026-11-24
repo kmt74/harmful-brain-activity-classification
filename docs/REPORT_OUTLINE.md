@@ -4,6 +4,20 @@ Tham khảo nhịp trình bày của [slide bài mẫu](https://www.canva.com/de
 
 ## Báo cáo đề xuất (10–15 trang nội dung)
 
+### Ai viết phần nào?
+
+| Người | Nội dung phải giao TV5 | Bằng chứng kèm theo |
+|---|---|---|
+| TV1 | Dữ liệu, EDA, PSD/band power và baseline | Audit/fold, hình có chú thích, metric và dự đoán baseline |
+| TV2 | Nghiên cứu liên quan, lý do chọn CNN, sơ đồ mạng | Bảng model, số tham số, link nguồn và phần tự triển khai |
+| TV3 | Cửa sổ/offset, preprocessing, nhãn phân bố và dataloader | Protocol, shape, hình mẫu và kết quả kiểm tra batch |
+| TV4 | Thiết lập huấn luyện, cấu hình, thời gian/tài nguyên, chạy lại | Log, config/epoch đã khóa, checkpoint/output và learning curve |
+| TV5 | Bảng so sánh, metric, phân tích lỗi/đồng thuận và tổng hợp | CSV đánh giá chung, hình/bảng cuối, nguồn và bảng đóng góp |
+
+Mỗi người giao bản nháp trước ngày 13. TV5 ghép và chỉnh mạch trình bày, cả nhóm rà số liệu/ngữ nghĩa trước ngày 15. Checklist chi tiết ở [TEAM_PLAN.md](TEAM_PLAN.md), nguồn nên đọc ở [REFERENCES.md](REFERENCES.md).
+
+### Thứ tự nội dung
+
 1. **Tóm tắt và đóng góp:** câu hỏi, dữ liệu, phương pháp, kết quả chính, giới hạn.
 2. **Bối cảnh khoa học thần kinh:** điện não đồ đo gì; cơn động kinh, PD/RDA; ý nghĩa của SZ/LPD/GPD/LRDA/GRDA/Other và thuật ngữ ACNS.
 3. **Dữ liệu và nhãn:** bệnh nhân/EEG/đoạn, ví dụ 50 giây và vùng gán nhãn, phân bố phiếu, rủi ro bất đồng chuyên gia.

@@ -1,6 +1,6 @@
 # Kế hoạch 5 người trong 15 ngày
 
-**Thời gian:** 24/11–08/12/2026, tính cả hai đầu. Điền tên nhóm vào TV1–TV5. Mỗi người có đầu ra rõ ràng và ít nhất một người khác kiểm tra trước khi gộp vào `main`.
+**Thời gian dự kiến:** 24/11–08/12/2026, tính cả hai đầu. Ngày 1–15 là mốc tương đối nếu đổi ngày bắt đầu. Điền tên nhóm vào TV1–TV5. Mỗi người có đầu ra rõ ràng và ít nhất một người khác kiểm tra trước khi gộp vào `main`.
 
 ## Điểm xuất phát
 
@@ -16,7 +16,36 @@ Nhánh `kmnt` đã có script kiểm kê và vẽ metadata, chia fold theo bện
 | **TV4 – Huấn luyện mô hình chính** | Dựa trên quyết định của TV2 và dataloader TV3 để triển khai/train CNN trên Kaggle; theo dõi train/validation loss, lưu seed/checkpoint; xuất dự đoán validation. Nếu còn thời gian, đối chiếu nhãn cứng và nhãn phiếu trên cùng kiến trúc. | Mã train/infer, cấu hình, log, dự đoán validation, checkpoint cục bộ và bảng thử nghiệm. Chạy đầu tiên **ngày 7**, chốt cấu hình **ngày 11**. |
 | **TV5 – Đánh giá và báo cáo** | Khóa giao thức và mẫu bảng kết quả; so sánh baseline với CNN trên cùng bệnh nhân/fold; phân tích confusion matrix, mức đồng thuận và 2–3 trường hợp sai; ghép báo cáo/slide, rà khả năng chạy lại. | Điền `reports/RESULTS_TEMPLATE.md`, báo cáo 10–15 trang, slide 10–12 trang, bảng đóng góp. Giao thức **ngày 3**, nháp **ngày 13**, hoàn tất **ngày 15**. |
 
+## Tài liệu nên đọc của từng người
+
+Danh mục có giải thích và link gốc tại [REFERENCES.md](REFERENCES.md). Các notebook dưới đây là nguồn tham khảo, **chưa được nhóm chạy lại**; kết quả của tác giả không phải kết quả BTL. Tên notebook có điểm LB được giữ theo tên gốc.
+
+| Người | Thứ tự đọc | Sau khi đọc phải chốt được |
+|---|---|---|
+| **TV1** | [HMS Data](https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/data) → [EDA – Gunes Evitan](https://www.kaggle.com/code/gunesevitan/hms-harmful-brain-activity-classification-eda) → [StratifiedGroupKFold](https://scikit-learn.org/stable/modules/generated/sklearn.model_selection.StratifiedGroupKFold.html) | Bảng kiểm kê, cách chia theo bệnh nhân, hình EDA và tập ID dùng chung. Xem [nguồn TV1](REFERENCES.md#tv1). |
+| **TV2** | [EfficientNet Starter – Chris Deotte](https://www.kaggle.com/code/cdeotte/efficientnetb0-starter-lb-0-43) → [WaveNet Starter](https://www.kaggle.com/code/cdeotte/wavenet-starter-lb-0-52) → [bài SPaRCNet](https://pmc.ncbi.nlm.nih.gov/articles/PMC10136013/) | Một kiến trúc 2D CNN, lý do chọn, shape, số tham số và mã model. Xem [nguồn TV2](REFERENCES.md#tv2). |
+| **TV3** | [HMS Data](https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/data) → [How To Make Spectrogram from EEG](https://www.kaggle.com/code/cdeotte/how-to-make-spectrogram-from-eeg) → [PyTorch Dataset/DataLoader](https://docs.pytorch.org/tutorials/beginner/basics/data_tutorial.html) | Offset/cửa sổ, cách chuẩn hóa và loader. Ưu tiên spectrogram có sẵn; tự tạo từ EEG là mở rộng. Xem [nguồn TV3](REFERENCES.md#tv3). |
+| **TV4** | EfficientNet Starter ở trên → [PyTorch checkpoint](https://docs.pytorch.org/tutorials/beginner/saving_loading_models.html) → [mã giải hạng 15](https://github.com/brendanartley/HMS-Competition) | Train/validation loop, lưu model và infer tái lập. Xem [nguồn TV4](REFERENCES.md#tv4). |
+| **TV5** | [HMS Evaluation](https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/overview) → [classification_report](https://scikit-learn.org/stable/modules/generated/sklearn.metrics.classification_report.html) → [ConfusionMatrixDisplay](https://scikit-learn.org/stable/modules/generated/sklearn.metrics.ConfusionMatrixDisplay.html) → ACNS/SPaRCNet trong danh mục nguồn | Metric, bảng so sánh, hình và diễn giải có dẫn nguồn. Xem [nguồn TV5](REFERENCES.md#tv5). |
+
+## Test nội bộ và quy ước chung
+
+**Test BTL được tự giữ lại từ `train.csv` có nhãn**, bằng `scripts/make_folds.py`. Những dòng có `fold == 0` trong `data/processed/train_folds.csv` là test nội bộ; EEG/spectrogram vẫn nằm trong thư mục gốc. Ghép fold với metadata theo `label_id`; không cần tải bộ test Kaggle riêng để tự tính metric.
+
+| Giai đoạn | Dữ liệu fit | Đánh giá | Mục đích |
+|---|---|---|---|
+| Thử nghiệm | Fold 2–4 | Fold 1 validation | Chọn mô hình, preprocessing, learning rate và epoch |
+| Kết quả cuối | Fit lại trên fold 1–4 | Fold 0 test | Đánh giá sau khi khóa phương pháp |
+
+- Dùng `StratifiedGroupKFold(5, shuffle=True, random_state=42)`, nhóm theo `patient_id`. Số dòng từng fold có thể khác nhau; ghi số thực tế, không mặc định chính xác 60/20/20.
+- TV1 tạo fold một lần và bàn giao đúng phiên bản. Nếu dùng tập con, khóa danh sách ID trước khi so sánh; baseline/CNN phải dùng cùng tập đánh giá.
+- Target `q` là sáu số phiếu chia tổng phiếu; đầu ra `p` là softmax của sáu logits. Cả hai theo thứ tự `VOTE_COLUMNS`.
+- Soft cross-entropy dùng để train; số loss đó không phải KL. TV5 tính KL riêng từ `q` và `p` bằng cùng helper cho mọi mô hình.
+- Epoch cho lần fit cuối lấy từ validation đã chốt, không early stopping bằng fold 0. Fit lại các thống kê chuẩn hóa trên fold 1–4 ở giai đoạn cuối.
+
 ## Checklist cụ thể và tiêu chí bàn giao
+
+Các bước bên dưới giải thích cách làm. Checklist có mã task, ngày và file bàn giao ở phần tiếp theo dùng để cập nhật tiến độ. Các file mới được đề xuất là **đầu ra cần tạo**, không phải tính năng đã hoàn thiện.
 
 ### TV1 – Dữ liệu, EDA, baseline
 
@@ -66,6 +95,71 @@ Nhánh `kmnt` đã có script kiểm kê và vẽ metadata, chia fold theo bện
 
 **Luồng bàn giao:** TV1 cung cấp fold và dữ liệu mẫu cho TV3/TV4; TV2 quyết định kiến trúc với TV4; TV3 cung cấp batch và mục tiêu huấn luyện cho TV4; TV4 gửi dự đoán và log cho TV5. TV5 kiểm tra tất cả mô hình dùng cùng fold và khóa test. TV2/TV3 cùng nghiên cứu từ ngày 1, không đợi TV1 hoàn thành toàn bộ EDA.
 
+## Bảng task để từng người cập nhật
+
+Đánh dấu hoàn thành khi có file hoặc link notebook version/output để người kiểm tra mở được. Không cần tạo issue. Hướng dẫn đặt notebook: [notebooks/README.md](../notebooks/README.md). Mỗi người viết phần báo cáo về công việc mình làm; TV5 tổng hợp.
+
+### TV1 – Các mốc phải hoàn thành
+
+- [ ] **TV1.1 / ngày 1–2:** tạo `notebooks/01_data_eda_baseline.ipynb`; chạy audit có sẵn và điền [data_audit.md](data_audit.md), gồm nguồn/ngày dữ liệu, đường dẫn, số bệnh nhân/EEG/đoạn, thiếu dữ liệu và lỗi file.
+- [ ] **TV1.2 / ngày 3:** tạo `train_folds.csv`; giao link output Kaggle và seed cho TV3/TV4/TV5, kiểm tra không trùng bệnh nhân và thống kê số mẫu/lớp từng fold. **TV3 kiểm tra.**
+- [ ] **TV1.3 / ngày 4–5:** tạo 3–5 hình có chú thích: phân bố lớp, số phiếu, đồng thuận, EEG/spectrogram từ train. Trích đặc trưng thử 100 dòng để kiểm tra, sau đó chạy phạm vi dữ liệu đã chốt; ghi ID/số mẫu thành công và thời gian.
+- [ ] **TV1.4 / ngày 6:** giao `runs/baseline/metrics_val.json`, `predictions_val.csv`, hình và notebook chạy baseline/prior. **TV5 kiểm tra ID/metric.**
+- [ ] **TV1.5 / ngày 6–10:** điền [neuroscience_background.md](neuroscience_background.md), viết phần Dữ liệu và Baseline của báo cáo; nhờ TV2 rà thuật ngữ và giải thích PSD/band power.
+- [ ] **TV1.6 / ngày 12:** sau khi khóa phương pháp, chạy baseline `--split test --unlock-test`; fit lại fold 1–4 và giao kết quả fold 0 cho TV5.
+
+### TV2 – Các mốc phải hoàn thành
+
+- [ ] **TV2.1 / ngày 1–2:** ghi đầu vào, kiến trúc, nhãn/loss, split và giới hạn của từng nguồn vào [MODEL_SELECTION.md](MODEL_SELECTION.md), kèm URL và phiên bản notebook tham khảo.
+- [ ] **TV2.2 / ngày 3:** so sánh 1D CNN/WaveNet tham chiếu, CNN 2D nhỏ và EfficientNet-B0; đề xuất một model chính. Gợi ý cơ bản: ba khối Conv/activation/pooling, global pooling và Linear ra 6 lớp; hoặc EfficientNet nếu tài nguyên cho phép. Đây là gợi ý để kiểm tra, chưa phải kết luận thực nghiệm.
+- [ ] **TV2.3 / ngày 4:** thống nhất `(C,F,T)` với TV3; tạo `src/hms_eeg/spectrogram_model.py` có đầu vào `(B,C,F,T)` và đầu ra logits `(B,6)`. Nếu dùng pretrained, ghi nguồn weights và cách khớp số kênh/chuẩn hóa.
+- [ ] **TV2.4 / ngày 4:** tạo `notebooks/02_model_research.ipynb`, chạy tensor giả với các batch size khác nhau; in shape và số tham số, giao model + thông số gợi ý cho TV4. **TV4 kiểm tra forward.**
+- [ ] **TV2.5 / ngày 5–10:** hỗ trợ sửa shape/OOM, vẽ sơ đồ mạng, viết phần Phương pháp và nghiên cứu liên quan; chỉ mở rộng kiến trúc sau khi model đầu đã train được.
+- [ ] **TV2.6 / ngày 11–13:** cùng TV1/TV5 giải thích 2–3 lỗi; dẫn ACNS/bài báo cho diễn giải thần kinh, phân biệt quan sát trên dữ liệu với giả thuyết.
+
+### TV3 – Các mốc phải hoàn thành
+
+- [ ] **TV3.1 / ngày 1–3:** tạo `notebooks/03_spectrogram_dataset.ipynb`; in schema/shape/giá trị thiếu của vài Parquet; vẽ cửa sổ theo offset. Điền [SPECTROGRAM_PROTOCOL.md](SPECTROGRAM_PROTOCOL.md).
+- [ ] **TV3.2 / ngày 4:** chốt shape, thứ tự vùng/kênh, crop/padding và preprocessing với TV2. Ghi cách NaN/clipping/log/chuẩn hóa, nguồn thống kê và xử lý offset thiếu/hỏng.
+- [ ] **TV3.3 / ngày 4–5:** tạo `src/hms_eeg/spectrogram_dataset.py`; API trả `inputs`, `target_probs`, `consensus`, `label_id`. Dùng helper `normalized_votes` và file fold TV1; validation không augmentation, giữ ID để ghép kết quả.
+- [ ] **TV3.4 / ngày 6:** giao batch hữu hạn, shape/dtype đúng, target không âm/tổng bằng 1; cùng TV4 chạy forward/loss/backward qua model TV2. Ghi số mẫu bị loại và cách nhận loader. **TV4 kiểm tra batch thật.**
+- [ ] **TV3.5 / ngày 7–10:** hỗ trợ tốc độ đọc/cache; khi đổi preprocessing báo TV4, ghi run nào cần chạy lại. Viết phần Tiền xử lý và Nhãn.
+- [ ] **TV3.6 / ngày 14:** thử load checkpoint và infer từ hướng dẫn TV4 trên phiên làm việc mới; báo lỗi tái lập và xác nhận bản đã sửa.
+
+### TV4 – Các mốc phải hoàn thành
+
+- [ ] **TV4.1 / ngày 1–3:** tạo `notebooks/04_train_cnn.ipynb`, ghi GPU/môi trường/seed, dựng train loop trong khi đợi model/loader.
+- [ ] **TV4.2 / ngày 4–6:** tạo `scripts/train_spectrogram.py`, `scripts/predict_spectrogram.py` và `configs/spectrogram.json`; cấu hình ghi model, shape, preprocessing, seed, fold, batch size, learning rate, epoch và đường dẫn.
+- [ ] **TV4.3 / ngày 6:** chạy forward/loss/backward và thử overfit tập train nhỏ để bắt lỗi; đây là kiểm tra kỹ thuật, không đưa điểm này vào bảng kết quả.
+- [ ] **TV4.4 / ngày 7–8:** chạy `cnn_soft_v1`, fit fold 2–4/val fold 1; lưu checkpoint theo KL validation và learning curve. Đo thời gian/VRAM thực tế.
+- [ ] **TV4.5 / ngày 9–10:** thử tối đa 1–2 điều chỉnh có lý do; ghi `reports/EXPERIMENT_LOG.csv`: run ID, commit, config, tập ID, seed, epoch tốt nhất, KL/F1, thời gian/GPU và ghi chú. Thí nghiệm nhãn cứng/mềm là mở rộng.
+- [ ] **TV4.6 / ngày 11:** giao validation predictions, config/epoch đã khóa và checkpoint qua output Kaggle. **TV5 kiểm tra cùng ID với baseline.**
+- [ ] **TV4.7 / ngày 12:** fit lại fold 1–4 bằng epoch đã chốt; xuất `runs/cnn/<run_id>/predictions_test.csv` cho fold 0. Giao đủ config/metric/log cho TV5.
+- [ ] **TV4.8 / ngày 13–14:** viết phần Thiết lập thực nghiệm, thời gian/tài nguyên và hướng dẫn chạy; nhờ TV3 load checkpoint/infer lại. Nếu thiếu GPU, giảm batch/model hoặc dùng tập con đã khóa và báo rõ phạm vi dữ liệu.
+
+### TV5 – Các mốc phải hoàn thành
+
+- [ ] **TV5.1 / ngày 1–3:** khóa [RESULTS_TEMPLATE.md](../reports/RESULTS_TEMPLATE.md), metric, fold và tập đánh giá với TV1/TV4; đọc [METHODOLOGY.md](METHODOLOGY.md).
+- [ ] **TV5.2 / ngày 3–6:** tạo `notebooks/05_evaluation_report.ipynb` và `scripts/evaluate_predictions.py`; nhận metadata/fold/predictions, ghép theo `label_id`, kiểm tra thiếu/trùng ID và xác suất, gọi helper `src/hms_eeg/evaluation.py`.
+- [ ] **TV5.3 / ngày 6–10:** so baseline/CNN/prior cùng validation; F1/confusion matrix dùng `expert_consensus`, KL dùng phiếu chuẩn hóa; báo số bệnh nhân/EEG/đoạn. Không so trực tiếp hai tập ID khác nhau.
+- [ ] **TV5.4 / ngày 9–12:** tạo confusion matrix số đếm và chuẩn hóa theo hàng, bảng từng lớp, learning curve và KL theo mức đồng thuận `max(q)`; chốt khoảng đồng thuận trước khi xem test và ghi số mẫu từng khoảng.
+- [ ] **TV5.5 / ngày 12:** nhận test của TV1/TV4 và chốt bảng cuối; prior lấy từ dữ liệu fit tương ứng. Chọn 2–3 lỗi để thảo luận, nhờ TV1/TV2 rà; không dùng lỗi test để chọn lại mô hình.
+- [ ] **TV5.6 / ngày 13:** ghép phần viết của cả nhóm theo [REPORT_OUTLINE.md](REPORT_OUTLINE.md); tạo `reports/report.docx` hoặc PDF, `reports/slides.pptx` hoặc link slide trong `reports/README.md`.
+- [ ] **TV5.7 / ngày 14–15:** đối chiếu hình/bảng với CSV, điền nguồn và đóng góp; TV1 rà số liệu, TV2 rà diễn giải, TV4 rà khả năng chạy lại. Chia slide cho từng người và tập thuyết trình.
+
+## Cách nhận bàn giao
+
+| Hạn | Bên giao → nhận | Đầu ra bắt buộc |
+|---|---|---|
+| Ngày 3 | TV1 → TV3/TV4/TV5 | Fold + audit + link output Kaggle có phiên bản |
+| Ngày 4 | TV2/TV3 → TV4 | Model, shape, protocol và API loader đã thống nhất |
+| Ngày 6 | TV1 → TV5; TV3 → TV4 | Baseline validation; loader/batch thật chạy được |
+| Ngày 11 | TV4 → TV5 | CNN validation + config/epoch đã khóa |
+| Ngày 12 | TV1/TV4 → TV5 | Baseline/CNN trên cùng test fold 0 |
+| Ngày 15 | Cả nhóm | Repo + báo cáo + slide + hướng dẫn chạy lại |
+
+`data/processed/` và `runs/` bị Git bỏ qua: giao qua output Kaggle hoặc nơi lưu dùng chung, ghi link/version trong tài liệu của phần đó. Mã và cấu hình nhỏ đưa vào Git. Không đánh dấu task hoàn thành chỉ dựa trên lời báo đã chạy.
+
 ## Lịch 15 ngày
 
 | Ngày | Ngày tháng | Mốc chung |
@@ -92,3 +186,5 @@ Nhánh `kmnt` đã có script kiểm kê và vẽ metadata, chia fold theo bện
 - Mọi thử nghiệm dùng chung `patient_id` split. Chỉ dùng fold 1 để chọn mô hình; fold 0 mở sau ngày 11.
 - Không đẩy EEG thô, checkpoint hoặc khóa Kaggle lên GitHub. Chỉ đưa mã, cấu hình, bảng kết quả và hình được phép chia sẻ.
 - Báo cáo nói rõ đây là phân loại **sáu mẫu hoạt động EEG**, không phải chẩn đoán sáu bệnh.
+- Khi dùng notebook tham khảo: ghi nguồn/version, kiểm tra framework/dataset phụ thuộc, thay split bằng fold của nhóm và bỏ phần submit nếu không dùng. Tên/điểm LB của nguồn không phải cam kết kết quả BTL.
+- Mỗi thành viên giao phần viết báo cáo của mình cho TV5; ưu tiên baseline/CNN chạy được và kết quả tái lập trước ensemble hoặc mô hình thứ ba.

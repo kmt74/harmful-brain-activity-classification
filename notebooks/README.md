@@ -1,3 +1,22 @@
-# Notebooks
+# Notebooks của nhóm
 
-TV2 lưu notebook EDA ở đây; TV3/TV4 có thể lưu notebook thử nghiệm nhưng logic dùng lại phải chuyển vào `src/hms_eeg/`. Xóa output chứa dữ liệu thô trước khi commit.
+Các tên dưới đây là **notebook cần tạo**, chưa phải notebook đã chạy. Phân công theo [TEAM_PLAN.md](../docs/TEAM_PLAN.md); nguồn tham khảo có link và hướng dẫn ở [REFERENCES.md](../docs/REFERENCES.md).
+
+| Notebook dự kiến | Người tạo | Nội dung tối thiểu |
+|---|---|---|
+| `01_data_eda_baseline.ipynb` | TV1 | Gắn dữ liệu, audit, fold theo bệnh nhân, hình EDA, gọi script đặc trưng/baseline và link output. |
+| `02_model_research.ipynb` | TV2 | Bảng phương án, khởi tạo CNN, tensor giả/shape/số tham số, nguồn model/weights. |
+| `03_spectrogram_dataset.ipynb` | TV3 | Đọc Parquet, kiểm tra offset, vẽ mẫu, tạo loader, kiểm tra target và batch thật. |
+| `04_train_cnn.ipynb` | TV4 | Gắn model/loader, config/seed, gọi train/infer, lưu log/checkpoint và xuất dự đoán theo ID. |
+| `05_evaluation_report.ipynb` | TV5 | Ghép nhãn/dự đoán, metric chung, confusion matrix, phân tích đồng thuận/lỗi và xuất hình. |
+
+## Quy ước notebook trên Kaggle
+
+1. Cell đầu ghi người làm, mục tiêu, nguồn notebook đã tham khảo, ngày chạy và version; nếu dựa vào notebook ngoài phải ghi phần đã sửa.
+2. Tách cấu hình đường dẫn dữ liệu, fold, seed, batch size và output để người khác sửa được. Ghi phiên bản thư viện/GPU thực dùng; cài repo/dependency trước khi import.
+3. Dùng cùng `train_folds.csv` của TV1. Code dùng lại chuyển vào `src/hms_eeg/` hoặc `scripts/`; notebook chủ yếu điều phối, kiểm tra và vẽ hình.
+4. Với dữ liệu lớn, lưu output trong `/kaggle/working/` và Save Version để bàn giao; ghi URL phiên bản/output vào tài liệu tương ứng. `runs/` và `data/processed/` không được Git theo dõi.
+5. Export `.ipynb` vào thư mục này sau khi chạy; bỏ output chứa dữ liệu thô, token và đường dẫn bí mật. Không commit checkpoint/data thô; giữ bảng tổng hợp/hình được phép chia sẻ trong `reports/`.
+6. Ghi đúng trạng thái: chưa chạy, kiểm tra một batch, train tập con hay train đầy đủ. Chưa dùng test fold 0 trong các notebook nghiên cứu; chỉ đánh giá cuối sau khi khóa phương pháp.
+
+Mỗi notebook có thể chạy trên Kaggle nhưng phải có mã/cấu hình và hướng dẫn nhận output để một thành viên khác chạy lại được. Không bắt buộc sao chép toàn bộ pipeline của notebook đoạt giải.

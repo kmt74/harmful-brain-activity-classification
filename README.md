@@ -53,6 +53,8 @@ runs/             Checkpoint, log, dự đoán, không được Git theo dõi
 
 Xem [kế hoạch 5 thành viên trong 15 ngày](docs/TEAM_PLAN.md). Nhóm thay TV1–TV5 bằng tên người phụ trách thực tế khi chốt phân công.
 
+Kế hoạch có checklist mã task, hạn, file bàn giao và người kiểm tra cho từng thành viên. Xem [notebook/bài báo/GitHub gợi ý theo vai trò](docs/REFERENCES.md) và [danh sách notebook nhóm cần tạo](notebooks/README.md). Các nguồn tham khảo chưa phải thực nghiệm đã chạy của nhóm.
+
 Các mẫu để điền khi làm bài: [kiểm kê dữ liệu](docs/data_audit.md), [bối cảnh khoa học thần kinh](docs/neuroscience_background.md), [chọn mô hình](docs/MODEL_SELECTION.md), [quy trình spectrogram](docs/SPECTROGRAM_PROTOCOL.md), [bảng kết quả](reports/RESULTS_TEMPLATE.md).
 
 ## Tài liệu tham khảo
