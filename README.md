@@ -53,7 +53,7 @@ runs/             Checkpoint, log, dự đoán, không được Git theo dõi
 
 Xem [kế hoạch 5 thành viên trong 15 ngày](docs/TEAM_PLAN.md). Nhóm thay TV1–TV5 bằng tên người phụ trách thực tế khi chốt phân công.
 
-Các mẫu để điền sau khi chạy dữ liệu thật: [kiểm kê dữ liệu](docs/data_audit.md), [bối cảnh khoa học thần kinh](docs/neuroscience_background.md), [bảng kết quả](reports/RESULTS_TEMPLATE.md).
+Các mẫu để điền khi làm bài: [kiểm kê dữ liệu](docs/data_audit.md), [bối cảnh khoa học thần kinh](docs/neuroscience_background.md), [chọn mô hình](docs/MODEL_SELECTION.md), [quy trình spectrogram](docs/SPECTROGRAM_PROTOCOL.md), [bảng kết quả](reports/RESULTS_TEMPLATE.md).
 
 ## Tài liệu tham khảo
 
