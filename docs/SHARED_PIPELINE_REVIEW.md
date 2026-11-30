@@ -19,11 +19,11 @@ Các điểm leaderboard và nghiên cứu 2025–2026 trong báo cáo khảo s�
 
 | Người | Model | Lý do và giới hạn |
 |---|---|---|
-| TV1 | Small CNN tự viết, 3 khối Conv + pooling, global pooling + head 6 logits | Mốc đơn giản cùng đầu vào; phụ trách thêm prior baseline và phát hành split |
-| TV2 | ResNet-18 (`resnet18`) | Mốc CNN residual dễ kiểm tra |
-| TV3 | EfficientNet-B0 (`efficientnet_b0`) | Backbone gọn thuộc hướng CNN phổ trong tài liệu nhóm |
-| TV4 | EfficientNetV2-B3 (`tf_efficientnetv2_b3`) | Đối chiếu họ kiến trúc của VIPEEGNet; không gọi model phổ Kaggle này là tái lập VIPEEGNet |
-| TV5 | ConvNeXt-Tiny (`convnext_tiny`) | Họ CNN hiện đại có trong khảo sát; tổng hợp metric trên cùng ID |
+| Tiến | Small CNN tự viết, 3 khối Conv + pooling, global pooling + head 6 logits | Mốc đơn giản cùng đầu vào; phụ trách thêm prior baseline và phát hành split |
+| Nhương | ResNet-18 (`resnet18`) | Mốc CNN residual dễ kiểm tra |
+| Thảo | EfficientNet-B0 (`efficientnet_b0`) | Backbone gọn thuộc hướng CNN phổ trong tài liệu nhóm |
+| Mạnh | EfficientNetV2-B3 (`tf_efficientnetv2_b3`) | Đối chiếu họ kiến trúc của VIPEEGNet; không gọi model phổ Kaggle này là tái lập VIPEEGNet |
+| Kiên | ConvNeXt-Tiny (`convnext_tiny`) | Họ CNN hiện đại có trong khảo sát; tổng hợp metric trên cùng ID |
 
 Khởi tạo ngẫu nhiên cho cả năm trong bảng chính. Cùng tensor `(B,4,100,300)`, không resize, không tăng cường dữ liệu, KL batchmean không trọng số, seed 42, AdamW/lr 3e-4/weight decay 1e-2, batch 16, tối đa 15 epoch, patience 4 theo KL validation. Đây là so sánh kiến trúc dưới cùng ngân sách; cấu hình cố định không bảo đảm từng kiến trúc đã được tối ưu riêng.
 

@@ -71,17 +71,17 @@ Không chia hai người chạy Soft CE và KL như hai phương pháp độc l�
 md('''
 ## 2. Phân công năm người
 
-Đây là đề xuất ban đầu theo báo cáo hiện có; thay TV1–TV5 bằng tên thật. Cả năm đều chạy cùng notebook.
+Phân công đã chốt theo thứ tự: Tiến, Nhương, Thảo, Mạnh, Kiên. Cả năm đều chạy cùng notebook.
 
 | Người | Backbone / tên triển khai | Vai trò đối chiếu |
 |---|---|---|
-| TV1 | `small_cnn`: 3 khối Conv2d → GroupNorm/ReLU → Pool, global average pool → Linear(6) | Baseline gọn từ đầu; thêm prior phân bố train để kiểm tra |
-| TV2 | `resnet18` | CNN residual; `in_chans=4`, `num_classes=6` |
-| TV3 | `efficientnet_b0` | Backbone gọn gần hướng EfficientNet đã khảo sát |
-| TV4 | `tf_efficientnetv2_b3` | Đối chiếu họ EfficientNetV2 của tài liệu VIPEEGNet |
-| TV5 | `convnext_tiny` | Đối chiếu họ ConvNeXt xuất hiện trong khảo sát hệ thống mạnh |
+| Tiến | `small_cnn`: 3 khối Conv2d → GroupNorm/ReLU → Pool, global average pool → Linear(6) | Baseline gọn từ đầu; thêm prior phân bố train để kiểm tra |
+| Nhương | `resnet18` | CNN residual; `in_chans=4`, `num_classes=6` |
+| Thảo | `efficientnet_b0` | Backbone gọn gần hướng EfficientNet đã khảo sát |
+| Mạnh | `tf_efficientnetv2_b3` | Đối chiếu họ EfficientNetV2 của tài liệu VIPEEGNet |
+| Kiên | `convnext_tiny` | Đối chiếu họ ConvNeXt xuất hiện trong khảo sát hệ thống mạnh |
 
-TV4 dùng **EfficientNetV2-B3 trên phổ Kaggle**, không gọi đây là tái lập VIPEEGNet: VIPEEGNet có EEG-to-image và xử lý vùng trung tâm riêng.
+Mạnh dùng **EfficientNetV2-B3 trên phổ Kaggle**, không gọi đây là tái lập VIPEEGNet: VIPEEGNet có EEG-to-image và xử lý vùng trung tâm riêng.
 CBraMod, MORGOTH, WaveNet/1D CNN, Attention-Mamba và HMS-CAF là hướng mở rộng sau bảng chính vì cần EEG thô,
 adapter, nguồn weights hoặc fusion khác. Muốn so các hệ thống đó phải thiết kế thí nghiệm riêng,
 giữ split/nhãn/metric chung và ghi rõ đầu vào khác; kiểm tra trùng bệnh nhân với nguồn tiền huấn luyện.

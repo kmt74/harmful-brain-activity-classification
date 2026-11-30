@@ -1,14 +1,16 @@
 # Kế hoạch 5 người trong 15 ngày
 
 > **Cập nhật 30/11/2026:** yêu cầu mới là **mỗi người chạy một backbone** trên cùng preprocessing/loss/split.
-> Phân công hiện hành: TV1 Small CNN + split/prior; TV2 ResNet-18; TV3 EfficientNet-B0;
+> Phân công hiện hành: **Tiến — Small CNN** + split/prior; **Nhương — ResNet-18**; **Thảo — EfficientNet-B0**;
 > **Split hiện hành v3 đã khóa:** train 85.405, validation 10.677, test 10.718; fold 2–9 / 1 / 0 theo bệnh nhân.
 > Notebook nhúng mapping/hash, chỉ cần join/add competition data theo KAGGLE_SETUP.md. Cuối mỗi notebook giữ cell đánh giá chung.
-> TV4 EfficientNetV2-B3; TV5 ConvNeXt-Tiny + tổng hợp metric. Cả năm bàn giao model/config/log/predictions.
+> **Mạnh — EfficientNetV2-B3**; **Kiên — ConvNeXt-Tiny** + tổng hợp metric. Cả năm bàn giao model/config/log/predictions.
 > Dùng [notebook chung](../notebooks/00_shared_hms_pipeline.ipynb) và [giao thức mới](SHARED_PIPELINE_REVIEW.md).
 > Phần kế hoạch phía dưới giữ để tham khảo lịch sử, không còn giới hạn nhóm vào một CNN chính.
 
-**Thời gian dự kiến:** 24/11–08/12/2026, tính cả hai đầu. Ngày 1–15 là mốc tương đối nếu đổi ngày bắt đầu. Điền tên nhóm vào TV1–TV5. Mỗi người có đầu ra rõ ràng và ít nhất một người khác kiểm tra trước khi gộp vào `main`.
+**Quy đổi mã thành viên trong checklist lịch sử:** TV1 = Tiến, TV2 = Nhương, TV3 = Thảo, TV4 = Mạnh, TV5 = Kiên.
+
+**Thời gian dự kiến:** 24/11–08/12/2026, tính cả hai đầu. Ngày 1–15 là mốc tương đối nếu đổi ngày bắt đầu. Mỗi người có đầu ra rõ ràng và ít nhất một người khác kiểm tra trước khi gộp vào `main`.
 
 ## Điểm xuất phát
 
