@@ -1,5 +1,14 @@
 # Tổng hợp các nhánh vào main
 
+## Cập nhật tên nhánh theo yêu cầu ngày 30 tháng 11 năm 2026
+
+Tên nhánh cá nhân đúng là **`kmt`**, thay cho `kmnt`. Checkout TV1 ở ổ D được đổi tên nhánh nhưng giữ nguyên
+mọi thay đổi chưa commit. Bộ chuẩn bị dữ liệu thật, split v3, notebook và hướng dẫn Kaggle được tích hợp
+trên `kmt` remote rồi merge vào `main`. Tên remote `kmnt` chỉ bị xóa sau khi kiểm tra lịch sử đã có trên `kmt`/`main`;
+không xóa commit hoặc thay đổi dở dang của TV1.
+
+Phần dưới ghi trạng thái trước các đợt tích hợp.
+
 Kiểm tra remote ngày 30/11/2026 bằng `git fetch origin --prune` và lịch sử Git.
 
 | Nhánh remote trước tích hợp | Commit | Nội dung / cách xử lý |

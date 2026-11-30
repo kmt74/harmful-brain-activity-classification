@@ -1,5 +1,9 @@
 # Dữ liệu HMS
 
+> **Hướng dẫn hiện hành:** [Join competition, Add Input và dùng split v3](KAGGLE_SETUP.md).
+> Dữ liệu thật đã giải nén ở ổ D; split 85.405 train / 10.677 validation / 10.718 test được nhúng trong notebook.
+> Giữ `CREATE_SPLIT=False`. Các lệnh chia 5 fold bên dưới là scaffold lịch sử, không tạo split chính thức mới từ chúng.
+
 Nguồn chính: [Kaggle – HMS Harmful Brain Activity Classification](https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/data). Cuộc thi đã đóng; bài tập dùng dữ liệu train công bố để tự đánh giá nội bộ.
 
 ## File cần dùng

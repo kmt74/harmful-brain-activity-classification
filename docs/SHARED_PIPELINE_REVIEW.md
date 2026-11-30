@@ -33,11 +33,11 @@ CBraMod, MORGOTH và các mô hình 1D/fusion cần EEG thô, montage/patch/adap
 
 ## Cách chia dữ liệu khách quan
 
-Theo cập nhật của nhóm ngày 30/11/2026, test chỉ giữ khoảng 10%. Giao thức v2 dùng 10 fold theo bệnh nhân; fold 0 test, fold 1 validation, folds 2–9 train. Tạo bằng StratifiedGroupKFold với seed 42 sau khi sắp `label_id`; mục tiêu 80% train / 10% validation / 10% test. Số đoạn thực tế có thể lệch nhẹ vì giữ nguyên bệnh nhân. Không thể bảo đảm tuyệt đối cùng phân phối vì group phải độc lập. Không chia ngẫu nhiên từng đoạn hoặc chỉ theo EEG ID. Chưa chia dữ liệu thật; chờ nhóm tải xong và yêu cầu thực hiện.
+Đã chia dữ liệu thật ngày 30/11/2026 theo giao thức v3: train 85.405 mẫu/1.561 bệnh nhân, validation 10.677/194, test 10.718/195 (10,036%). Toàn bộ 106.800 mẫu được dùng, không trùng patient/EEG/spectrogram ID giữa fold. Khởi tạo 10 fold bằng StratifiedGroupKFold không shuffle, sau đó cân số dòng, consensus counts, soft-target mass và số bệnh nhân bằng các bước di chuyển/đổi chỗ nguyên bệnh nhân, seed 42. Đây là stratification dựa trên metadata trước khi train, không dùng điểm test. Mục tiêu 80/10/10, tỷ lệ thực tế lệch nhẹ vì bệnh nhân không chia nhỏ được.
 
 Notebook kiểm tra patient/EEG/spectrogram ID không vượt fold, mọi lớp có trong ba phần, phân bố consensus, phân bố phiếu trung bình theo đoạn, tổng khối lượng phiếu, số bệnh nhân mỗi lớp, số phiếu/độ đồng thuận và số đoạn mỗi bệnh nhân. Chênh lệch phân phối trên 5 điểm phần trăm được cảnh báo để mô tả, không tự tìm seed theo điểm test.
 
-Một người tạo split rồi chia sẻ nguyên `train_folds.csv` và `split_manifest.json` có phiên bản cùng SHA-256. Các thành viên nạp bản đó và pin checksum, không tự tạo lại. `CREATE_SPLIT=False` mặc định để chờ yêu cầu chia dữ liệu. Split v2 dùng thư mục mới, không chấp nhận manifest 5 fold cũ. Nếu đã có split chính thức 10 fold, nhập bằng `EXISTING_FOLDS`. Kiểm tra checksum liên kết mapping, metadata, cấu hình và phiên bản sklearn. Không phải sao chép file Parquet thành nhiều tập vật lý.
+Split chính thức ở `artifacts/hms_shared_split_v3/`, được nhúng vào notebook cùng checksum. Các thành viên giữ `CREATE_SPLIT=False`, chỉ gắn dữ liệu competition; notebook khôi phục đúng mapping và kiểm tra metadata/protocol/hash. SHA-256 mapping: `e07d3d907e5780b82e65096f855a94a9573b9aa2d6e9a6e56bce8a37ddf10fd5`. Không dùng manifest v1/v2 cũ, không tái tạo mỗi máy. Xem [hướng dẫn join/add data và chia tập](KAGGLE_SETUP.md).
 
 Nhãn test có sẵn trong `train.csv` nên khóa test là quy ước thực nghiệm, không phải quyền truy cập bảo mật. Chỉ xem phân phối metadata phục vụ kiểm kê, không xem điểm model/test signal để thiết kế kiến trúc. Sau khi khóa cả năm phương pháp bằng validation, khởi tạo mới và fit folds 1–9 (90%) với số epoch đã chọn; đánh giá fold 0 một đợt cho cả bảng, không tuning lại theo test.
 
@@ -51,8 +51,8 @@ Không oversample trước chia tập. Không tự lọc mẫu ít phiếu hay l
 
 ## Phần cần hoàn thiện
 
-1. **Chạy dữ liệu thật.** Checkout hiện chỉ có scaffold, chưa có `train.csv`/Parquet HMS thật. Các số 106.800 dòng hoặc số file trong báo cáo nguồn chưa được đợt này tái đo. Không có split thật hay KL/F1 thật được tạo trong đợt chuẩn bị này.
-2. **Audit toàn tập.** Notebook mặc định đọc 12 mẫu train để smoke test. Bật `RUN_FULL_SIGNAL_AUDIT=True` trước train chính thức để kiểm tra mọi cửa sổ; lưu lỗi offset/timestamp/bin, tỷ lệ thiếu, kênh hằng/rỗng. Không tự loại mẫu khi lỗi cấu trúc: điều phối viên phải giải quyết tập trung và phiên bản hóa.
+1. **Chạy các backbone.** Dữ liệu thật đã được giải nén, kiểm kê và chia; chưa train năm model hoặc đánh giá model trên test. Dữ liệu thô giữ ở ổ D, không commit lên Git.
+2. **Audit và chất lượng.** Full audit chung được lưu cùng bundle; notebook kiểm tra hash và chạy lại smoke test train. Có thể bật `RUN_FULL_SIGNAL_AUDIT=True` nếu cần đo lại toàn bộ. Không tự loại mẫu ít phiếu/kênh lỗi riêng từng model; phải ghi rõ ảnh hưởng chất lượng và phiên bản hóa nếu thay phạm vi dữ liệu.
 3. **Đóng băng preprocessing.** 0.995 và Z-score theo cửa sổ là baseline có cơ sở triển khai, chưa phải tối ưu. Nếu thử biến thể, làm trước bảng model trên validation và chạy lại đồng bộ cả năm.
 4. **Viết năm backbone.** Notebook cố ý chỉ cung cấp tên/giao diện theo yêu cầu; `build_model()` là vị trí thành viên phải triển khai. Train loop/model selection/final fit có sẵn. Kiểm tra forward/backward, overfit ít mẫu train, đo tài nguyên trước train đầy đủ.
 5. **Kết quả và báo cáo.** Mỗi run bàn giao config/version/seed/split hash, history, checkpoint, predictions theo `label_id`, KL chính, macro-F1 và confusion matrix; thêm thời gian/GPU/số tham số. Đánh giá cùng ID và không lấy metric tổng hợp làm số liệu HMS.

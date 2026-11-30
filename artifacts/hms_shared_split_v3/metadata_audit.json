@@ -1,0 +1,49 @@
+{
+  "rows": 106800,
+  "patients": 1950,
+  "eeg_ids": 17089,
+  "spectrogram_ids": 11138,
+  "missing_metadata_cells": 0,
+  "duplicate_label_ids": 0,
+  "rows_sharing_spec_and_offset": 0,
+  "consensus_counts": {
+    "Seizure": 20933,
+    "GRDA": 18861,
+    "Other": 18808,
+    "GPD": 16702,
+    "LRDA": 16640,
+    "LPD": 14856
+  },
+  "votes_per_row_quantiles": {
+    "0.0": 1.0,
+    "0.25": 3.0,
+    "0.5": 3.0,
+    "0.75": 13.0,
+    "0.9": 15.0,
+    "0.99": 19.0,
+    "1.0": 28.0
+  },
+  "agreement_max_q_quantiles": {
+    "0.0": 0.2,
+    "0.25": 0.6666666666666666,
+    "0.5": 0.9285714285714286,
+    "0.75": 1.0,
+    "0.9": 1.0,
+    "0.99": 1.0,
+    "1.0": 1.0
+  },
+  "segments_per_patient": {
+    "count": 1950.0,
+    "mean": 54.76923076923077,
+    "std": 133.15204654125776,
+    "min": 1.0,
+    "25%": 8.0,
+    "50%": 19.0,
+    "75%": 47.0,
+    "max": 2215.0
+  },
+  "train_eeg_files": 17300,
+  "unreferenced_eeg_files": 211,
+  "missing_referenced_eeg_files": 0,
+  "test_evaluated": false
+}

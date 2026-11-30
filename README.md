@@ -4,10 +4,10 @@
 Notebook tự chứa code chia/khóa split, audit, preprocessing spectrogram, KL loss và train loop;
 mỗi người chỉ triển khai `build_model()`. Xem [đối chiếu báo cáo, phân công và việc còn thiếu](docs/SHARED_PIPELINE_REVIEW.md)
 và [tổng hợp các nhánh](docs/BRANCH_INTEGRATION.md). Các mục baseline/phân công ban đầu bên dưới là bối cảnh lịch sử,
-không thay cho giao thức mới. Chưa có kết quả chạy HMS thật trong bản chuẩn bị này.
+không thay cho giao thức mới. Đã chuẩn bị/audit dữ liệu HMS thật, chưa train năm backbone hoặc đánh giá model trên test.
 
-**Split v2:** 80% train / 10% validation / 10% test theo bệnh nhân (tỷ lệ thực tế có thể lệch nhẹ).
-Chờ nhóm yêu cầu mới chia dữ liệu thật; `CREATE_SPLIT=False` mặc định.
+**Split v3 đã khóa:** train 85.405 mẫu, validation 10.677, test 10.718 (10,036%), từ 106.800 mẫu/1.950 bệnh nhân.
+Notebook nhúng sẵn mapping/checksum; giữ `CREATE_SPLIT=False`. Làm theo [join competition và Add Input](docs/KAGGLE_SETUP.md).
 Cell cuối notebook đánh giá và xuất `results_summary.csv`, metric từng lớp, confusion matrix và learning curve để ghép kết quả cả năm người.
 
 Bài tập lớn môn **Khoa học thần kinh** dựa trên cuộc thi [HMS – Harmful Brain Activity Classification](https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/overview). Mục tiêu là dự đoán phân bố xác suất của sáu mẫu EEG: **SZ, LPD, GPD, LRDA, GRDA, Other**. Đây là phân loại **mẫu tín hiệu EEG**, không phải phân loại sáu bệnh.

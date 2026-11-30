@@ -3,9 +3,21 @@ from pathlib import Path
 import ast
 import json
 import textwrap
+import base64
+import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
 cells = []
+OFFICIAL_DIR = ROOT / "artifacts/hms_shared_split_v3"
+OFFICIAL = None
+if (OFFICIAL_DIR/"signal_quality_status.json").is_file():
+    audit_status = json.loads((OFFICIAL_DIR/"signal_quality_status.json").read_text(encoding="utf-8"))
+    if audit_status.get("scope")=="full" and audit_status.get("structural_errors")==0:
+        OFFICIAL = {
+            "manifest": json.loads((OFFICIAL_DIR/"split_manifest.json").read_text(encoding="utf-8")),
+            "audit": audit_status,
+            "mapping": base64.b64encode(zlib.compress((OFFICIAL_DIR/"train_folds.csv").read_bytes(),9)).decode("ascii"),
+        }
 
 
 def md(text):
@@ -35,8 +47,9 @@ Mỗi người chỉ thay `build_model()`; notebook chứa toàn bộ code cần
 Đơn vị dự đoán là **một `label_id`**, đơn vị độc lập để chia tập là **bệnh nhân `patient_id`**.
 Đầu vào `(B,4,100,300)` → backbone → **6 logits** → phân bố phiếu chuyên gia.
 
-**Trạng thái 30/11/2026:** đã đọc ba báo cáo Word và notebook TV3; chưa có dữ liệu HMS thật trong checkout.
-Các số liệu HMS nêu trong báo cáo nguồn chưa được notebook này tái đo. Không có kết quả train/test thật được tạo sẵn.
+**Trạng thái 30/11/2026:** dữ liệu thật đã được tải từ ZIP HMS, chia theo bệnh nhân và audit trước khi phát hành.
+Notebook phát hành kèm bản đồ ID/fold đã khóa; mọi thành viên dùng cùng bản, không tự chia lại.
+Chưa huấn luyện backbone và chưa đánh giá model trên test.
 `DEMO_MODE=True` chỉ để kiểm thử phần mềm bằng dữ liệu tổng hợp; không đưa số đó vào báo cáo BTL.
 
 ## 1. Đối chiếu báo cáo và quyết định chung
@@ -86,13 +99,18 @@ Mỗi người giao `build_model`, tên/phiên bản kiến trúc, số tham s�
 md('''
 ## 3. Cách dùng và cấu hình
 
-1. Gắn dataset HMS có `train.csv` và `train_spectrograms/` vào Kaggle, hoặc đặt `DATA_ROOT` trên máy.
-2. **Một người điều phối** chạy `CREATE_SPLIT=True` đúng một lần. Nếu nhóm đã có fold chính thức,
-   đặt `EXISTING_FOLDS` để nhập lại, không tạo split mới. Dữ liệu và split cũ không bị ghi đè.
-3. Bàn giao nguyên thư mục split gồm `train_folds.csv`, `split_manifest.json` qua Kaggle Dataset private có phiên bản
-   hoặc thư mục dùng chung, cùng chuỗi SHA-256 gửi cho cả nhóm. Không cần chép các file Parquet thành ba bản.
-4. Bốn người còn lại và mọi lần chạy chính thức đặt `CREATE_SPLIT=False`, trỏ `SPLIT_DIR` vào bản được giao,
-   điền `EXPECTED_SPLIT_SHA256`. Thiếu/sai ID, checksum, metadata hoặc giao thức thì dừng.
+1. Đăng nhập Kaggle, mở [HMS](https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification),
+   vào **Rules** và chọn **Join Competition / I Understand and Accept** nếu tài khoản chưa có quyền dữ liệu.
+   Tên nút có thể khác vì cuộc thi đã đóng. Từng thành viên tự đọc và chấp nhận điều khoản bằng tài khoản của mình.
+2. Tạo notebook hoặc chọn **Import Notebook / Upload Notebook**, tải file này lên. Trong editor mở
+   **Input → Add Input** (một số giao diện ghi **Add Data**), tìm **HMS - Harmful Brain Activity Classification**
+   ở mục Competitions rồi **Add**. Phải có `train.csv` và `train_spectrograms/` trong `/kaggle/input`.
+   Nếu báo thiếu quyền/403, kiểm tra đúng tài khoản, rules và quyền truy cập competition; không dùng token ghi thẳng vào code.
+3. Không upload lại ZIP 19,76 GB lên Kaggle và không giải nén 26,40 GB vào `/kaggle/working`.
+   Gắn trực tiếp competition để dữ liệu chỉ đọc ở `/kaggle/input`; `/kaggle/working` dành cho output.
+4. **Giữ `CREATE_SPLIT=False`. Split chính thức đã nhúng trong notebook**, được giải mã ra `SPLIT_DIR` và kiểm tra SHA-256.
+   Không cần gắn dataset split riêng hoặc chia lại; chỉ cần gắn dữ liệu HMS gốc.
+   Bản tương đương trong repo ở `artifacts/hms_shared_split_v3/`. Không chép Parquet thành ba bộ train/val/test.
 5. Chạy các cell audit/loader/loss; triển khai `build_model` theo mục 10. Bật `RUN_TRAIN` khi sẵn sàng.
 6. Test chỉ dùng sau khi khóa cả bảng. Fit mới trên folds 1–9 (90% dữ liệu), số epoch lấy từ lần development đã chốt;
    không early stopping trên test. Không dùng test Kaggle thiếu nhãn để tính điểm nội bộ.
@@ -100,20 +118,25 @@ md('''
 Thư viện: Python 3.10+, numpy, pandas, pyarrow, scikit-learn, matplotlib, torch.
 Nếu triển khai tên model có sẵn bằng timm, cài thêm `timm` và phiên bản torchvision khớp torch;
 kiểm tra tên bằng `timm.list_models()` rồi khóa cùng phiên bản cho nhóm. Notebook không tự cài/gỡ gói.
+
+Khi train, chọn **Session options / Settings → Accelerator → GPU** nếu tài khoản có quota, kiểm tra `torch.cuda.is_available()`.
+Dùng **Save Version → Save & Run All** để lưu checkpoint/CSV/hình trong output; mỗi người nhận đúng phiên bản notebook này.
+Chạy trên máy hiện tại: `DATA_ROOT` có thể để tự nhận `D:/Datasets/hms-harmful-brain-activity-classification` hoặc đặt đường dẫn riêng.
+Hướng dẫn thao tác đối chiếu [Kaggle Notebook docs](https://www.kaggle.com/docs/notebooks).
 ''')
-code('''
+code("OFFICIAL_EXPECTED_SHA256 = " + repr(OFFICIAL["manifest"]["fold_sha256"] if OFFICIAL else None) + "\n" + '''
 from pathlib import Path
 import json
 import os
 
 DEMO_MODE = False
 DATA_ROOT = None  # ví dụ Path(r"D:/HMS") hoặc /kaggle/input/...; None = tìm HMS trên Kaggle
-CREATE_SPLIT = False  # chờ nhóm yêu cầu chia; khi đó chỉ người điều phối bật True
-SPLIT_DIR = Path("/kaggle/working/hms_shared_split_v2" if Path("/kaggle").exists() else "runs/hms_shared_split_v2")
-EXPECTED_SPLIT_SHA256 = None  # bắt buộc khi CREATE_SPLIT=False
+CREATE_SPLIT = False  # đã có split chính thức; cả năm người giữ False
+SPLIT_DIR = Path("/kaggle/working/hms_shared_split_v3" if Path("/kaggle").exists() else "runs/hms_shared_split_v3")
+EXPECTED_SPLIT_SHA256 = OFFICIAL_EXPECTED_SHA256  # đã pin trong bản phát hành
 EXISTING_FOLDS = None  # Path tới fold chính thức nếu nhóm đã chốt trước đó
 OUT_DIR = Path("/kaggle/working/hms_shared_outputs" if Path("/kaggle").exists() else "runs/hms_shared_outputs")
-RUN_FULL_SIGNAL_AUDIT = False  # True: đọc mọi cửa sổ, có thể lâu; cần hoàn tất trước thực nghiệm chính
+RUN_FULL_SIGNAL_AUDIT = False  # full audit đã làm chung; True nếu muốn chạy lại ở máy này
 RUN_TRAIN = False
 RUN_FINAL = False
 UNLOCK_TEST = False
@@ -143,8 +166,20 @@ for name in ("constants", "targets", "evaluation", "spectrogram_dataset"):
 md('''
 ## 5. Chia theo bệnh nhân và khóa danh sách ID
 
-Theo yêu cầu cập nhật, dùng 10 fold: `StratifiedGroupKFold(10,shuffle=True,random_state=42)`.
+Theo yêu cầu cập nhật, dùng 10 fold độc lập theo bệnh nhân. Bản v3 khởi tạo bằng
+`StratifiedGroupKFold(10,shuffle=False)`, sau đó cân đối các nhóm bệnh nhân nguyên vẹn bằng metadata với seed 42.
+Mục tiêu cố định cân số đoạn, số consensus mỗi lớp, tổng tỷ lệ phiếu mềm mỗi lớp và số bệnh nhân trên cả 10 fold.
+Trọng số tương ứng 64, 1 cho mỗi lớp hard/soft và 0,2 cho số bệnh nhân; tối đa `min(100000,80*n_patients)` bước.
+Chỉ di chuyển/đổi chỗ cả bệnh nhân khi mục tiêu cải thiện. Không đọc tín hiệu, không train model, không dò điểm test.
 Fold 0 test; fold 1 validation; fold 2–9 train. Tỷ lệ mục tiêu **80% train / 10% validation / 10% test**.
+Số thực tế từ ZIP HMS đã tải:
+
+| Phần | Mẫu | Bệnh nhân | Tỷ lệ mẫu |
+|---|---:|---:|---:|
+| Train | 85.405 | 1.561 | 79,967% |
+| Validation | 10.677 | 194 | 9,997% |
+| Test | 10.718 | 195 | 10,036% |
+
 Test giữ khoảng 10%, không phải 20% như bản cũ; 90% còn lại dành cho phát triển mô hình.
 Vì giữ nguyên từng bệnh nhân, tỷ lệ số đoạn/bệnh nhân có thể lệch nhẹ; phải báo số thực tế sau khi có dữ liệu.
 Sắp theo `label_id` trước khi tạo; chỉ dùng bản ID đã khóa sau đó,
@@ -154,7 +189,7 @@ Stratification cố gắng giữ phân bố consensus, không bảo đảm mọi
 Audit bổ sung cả phân bố nhãn mềm, số bệnh nhân mỗi lớp, số đoạn/bệnh nhân, số phiếu và độ đồng thuận.
 Nếu bệnh nhân rất mất cân đối, độc lập bệnh nhân được ưu tiên hơn tỷ lệ đẹp.
 Mọi lớp phải xuất hiện trong train/val/test; nếu thiếu lớp, code dừng để kiểm tra tính khả thi trước khi train.
-Chưa chia dữ liệu thật trong đợt sửa notebook này. Split v2 dùng thư mục mới và không nhận manifest 5 fold cũ.
+Split thật đã được khóa ở v3, dùng thư mục mới; manifest v1/v2 cũ không tương thích và không được ghi đè.
 Chênh lệch lớp >5 điểm phần trăm là cảnh báo mô tả, không phải lý do dò seed theo điểm test.
 
 Không chia ngẫu nhiên từng hàng, từng cửa sổ, theo `eeg_id` đơn lẻ hoặc theo class rồi ghép lại.
@@ -163,6 +198,9 @@ Nếu một ID tín hiệu gắn nhiều bệnh nhân, dừng để điều tra,
 Metadata-only audit phục vụ chia tập được phép dùng toàn bộ nhãn; không dùng điểm model trên test để quyết định split.
 ''')
 code(inline_module("shared_protocol"))
+code("OFFICIAL_MANIFEST = " + repr(OFFICIAL["manifest"] if OFFICIAL else None) + "\n" +
+     "OFFICIAL_AUDIT = " + repr(OFFICIAL["audit"] if OFFICIAL else None) + "\n" +
+     "OFFICIAL_MAPPING_ZLIB = " + repr(OFFICIAL["mapping"] if OFFICIAL else None), "official-split")
 code('''
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 if DEMO_MODE:
@@ -174,6 +212,8 @@ if DEMO_MODE:
 elif DATA_ROOT is None:
     candidates = [p.parent for p in Path("/kaggle/input").rglob("train.csv")
                   if (p.parent / "train_spectrograms").is_dir()]
+    if not candidates and Path("D:/Datasets/hms-harmful-brain-activity-classification/train.csv").is_file():
+        candidates = [Path("D:/Datasets/hms-harmful-brain-activity-classification")]
     if len(candidates) != 1:
         raise FileNotFoundError("Hãy đặt DATA_ROOT trỏ đúng HMS; không tự chọn khi thiếu hoặc có nhiều dataset")
     DATA_ROOT = candidates[0]
@@ -182,12 +222,23 @@ SPEC_DIR = DATA_ROOT / "train_spectrograms"
 metadata = pd.read_csv(DATA_ROOT / "train.csv")
 validate_shared_metadata(metadata)
 check_spec_files(metadata, SPEC_DIR)
+if not DEMO_MODE and OFFICIAL_MANIFEST:
+    if CREATE_SPLIT:
+        raise RuntimeError("Split đã khóa. Giữ CREATE_SPLIT=False, không tạo split khác cho từng model")
+    restore_official_split(SPLIT_DIR, OFFICIAL_MAPPING_ZLIB, OFFICIAL_MANIFEST, EXPECTED_SPLIT_SHA256)
 frame, split_manifest = freeze_or_load_split(metadata, SPLIT_DIR,
     create=CREATE_SPLIT, expected_sha256=EXPECTED_SPLIT_SHA256, existing_folds=EXISTING_FOLDS)
 print("Metadata rows:", len(frame), "Patients:", frame.patient_id.nunique())
 print("Fold SHA-256 bàn giao:", split_manifest["fold_sha256"])
 print("Protocol:", split_manifest["protocol_sha256"])
 display(pd.crosstab(frame.fold, frame.split))
+SHARED_AUDIT_VALID = bool(not DEMO_MODE and OFFICIAL_AUDIT
+    and OFFICIAL_AUDIT["metadata_sha256"]==split_manifest["metadata_sha256"]
+    and OFFICIAL_AUDIT["fold_sha256"]==split_manifest["fold_sha256"]
+    and OFFICIAL_AUDIT["checked_rows"]==len(frame) and OFFICIAL_AUDIT["structural_errors"]==0)
+if SHARED_AUDIT_VALID:
+    display(OFFICIAL_AUDIT)
+    print("Full audit chung khớp metadata/split; không cần mỗi thành viên chạy lại toàn bộ")
 ''')
 md('''
 ## 6. Khảo sát phân phối và kiểm tra rò rỉ
@@ -229,7 +280,8 @@ plt.close(fig)
 md('''
 ## 7. Audit chất lượng tín hiệu và hình minh họa
 
-Mặc định đọc tối đa 12 mẫu **train** để smoke test, không kết luận chất lượng toàn tập từ số này.
+Full audit chung đã được thực hiện trước khi phát hành; trạng thái được nhúng và đối chiếu hash.
+Mặc định vẫn đọc tối đa 12 mẫu **train** trên máy từng người để smoke test, không suy ra chất lượng toàn tập từ 12 mẫu này.
 Đặt `RUN_FULL_SIGNAL_AUDIT=True` để kiểm tra mọi cửa sổ sau khi chốt quy tắc; chỉ tổng hợp lỗi kỹ thuật ở test,
 không xem dạng sóng test để thiết kế phương pháp. Kết quả phải ghi phạm vi `sampled_train` hay `full`.
 Không tự bỏ mẫu bị lỗi: nếu có lỗi cấu trúc, điều phối viên xử lý nguồn dữ liệu rồi phát hành manifest mới cho cả nhóm.
@@ -326,7 +378,7 @@ def build_model():
     raise NotImplementedError("Triển khai backbone được phân công: input (B,4,100,300), output 6 logits")
 
 if RUN_TRAIN:
-    if not RUN_FULL_SIGNAL_AUDIT:
+    if not (RUN_FULL_SIGNAL_AUDIT or SHARED_AUDIT_VALID):
         raise RuntimeError("Hoàn tất audit toàn bộ tín hiệu trước lần train chính thức")
     if DEMO_MODE:
         raise RuntimeError("Không chạy thí nghiệm chính thức trên dữ liệu tổng hợp")
@@ -357,7 +409,7 @@ Chuẩn hóa từng mẫu hiện tại không có tham số toàn tập để fi
 ''')
 code('''
 if RUN_FINAL:
-    if DEMO_MODE or not RUN_FULL_SIGNAL_AUDIT:
+    if DEMO_MODE or not (RUN_FULL_SIGNAL_AUDIT or SHARED_AUDIT_VALID):
         raise RuntimeError("Final yêu cầu dữ liệu thật và audit đầy đủ")
     final_dir = OUT_DIR / f"{MODEL_NAME}_seed{SEED}_final"
     final_model, final_config = train_common(build_model, frame, SPEC_DIR, final_dir,
@@ -372,10 +424,10 @@ else:
 md('''
 ## 12. Những phần phải hoàn thiện trước khi nộp
 
-- **Dữ liệu thật:** ghi phiên bản HMS, ngày truy cập, số dòng/bệnh nhân/EEG/spectrogram thực tế; xác nhận đủ dữ liệu có nhãn.
-- **Manifest chung:** điều phối viên phát hành một split; mọi người xác nhận cùng SHA-256. Không chép thư mục demo làm split thật.
+- **Dữ liệu thật đã kiểm kê:** 106.800 mẫu/1.950 bệnh nhân; provenance và full audit đi kèm bản đồ chính thức.
+- **Manifest chung đã khóa:** mọi người xác nhận cùng SHA-256 nhúng trong notebook. Không chép thư mục demo làm split thật.
 - **Audit toàn tập:** timestamp, offset, bin tần số, file thiếu, cửa sổ lỗi/rỗng, tỷ lệ thiếu, kênh hằng, phân phối số phiếu/độ đồng thuận.
-  Cần điều tra bản sao tín hiệu và định danh gốc nếu dữ liệu đã ghép nhiều nguồn. Audit mẫu vài file chưa thay thế bước này.
+  Full audit chung xử lý mọi cửa sổ; kiểm tra nội dung trùng/nguồn tiền huấn luyện vẫn cần riêng nếu ghép thêm nguồn hoặc dùng EEG pretrained.
 - **Tiền xử lý:** phương pháp TV3 là baseline được chốt chung, chưa chứng minh tối ưu. Nếu làm ablation clipping/normalization,
   chỉ trên validation, chốt một phương pháp rồi chạy lại đồng bộ trước bảng so backbone.
 - **Thực nghiệm:** mỗi người viết backbone, smoke forward/backward, thử overfit ít mẫu train để bắt lỗi,

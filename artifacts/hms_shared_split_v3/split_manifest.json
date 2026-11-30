@@ -1,0 +1,55 @@
+{
+  "metadata_sha256": "27760de7da7a84faf3fd7e858ca8beb318952e4e9998c464ad8073a2fdc2d566",
+  "fold_sha256": "e07d3d907e5780b82e65096f855a94a9573b9aa2d6e9a6e56bce8a37ddf10fd5",
+  "protocol": {
+    "version": "hms-shared-v3-balanced-test10",
+    "seed": 42,
+    "folds": 10,
+    "split_algorithm": "SGKF-no-shuffle+patient-metadata-local-balance-v1",
+    "test_fold": 0,
+    "val_fold": 1,
+    "train_folds": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+    ],
+    "target_fractions": {
+      "train": 0.8,
+      "val": 0.1,
+      "test": 0.1
+    },
+    "class_order": [
+      "seizure_vote",
+      "lpd_vote",
+      "gpd_vote",
+      "lrda_vote",
+      "grda_vote",
+      "other_vote"
+    ],
+    "input_shape": [
+      4,
+      100,
+      300
+    ],
+    "preprocess": "time-grid-odd-2s;600s;LL,RL,LP,RP;log1p;q995;window-channel-zscore;invalid=0",
+    "loss": "KL(q||softmax(logits));batchmean;no-class-or-vote-weight",
+    "augmentation": "none",
+    "optimizer": "AdamW",
+    "lr": 0.0003,
+    "weight_decay": 0.01,
+    "batch_size": 16,
+    "epochs": 15,
+    "patience": 4,
+    "pretrained": false
+  },
+  "protocol_sha256": "5030784865b4ed4360bc91445949a454e42651e3af814d145156ad20e01f5139",
+  "source": "SGKF-no-shuffle+patient-metadata-local-balance-v1",
+  "sklearn_version": "1.5.2",
+  "rows": 106800,
+  "patients": 1950
+}
