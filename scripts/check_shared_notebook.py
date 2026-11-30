@@ -17,6 +17,7 @@ from nbclient import NotebookClient
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output",type=Path,default=Path("runs/shared_notebook_qa"))
+    parser.add_argument("--data-root",type=Path,help="Execute preparation with real HMS and the embedded official split")
     args=parser.parse_args()
     root=Path(__file__).resolve().parents[1]
     out=args.output.resolve()
@@ -26,7 +27,11 @@ def main():
     nbformat.validate(notebook)
     assert "final-evaluation" in notebook.cells[-1].metadata.get("tags",[])
     config=next(c for c in notebook.cells if "configuration" in c.metadata.get("tags",[]))
-    config.source=config.source.replace("DEMO_MODE = False","DEMO_MODE = True")
+    if args.data_root:
+        config.source += "\nDATA_ROOT = Path(" + repr(str(args.data_root.resolve())) + ")\n"
+        config.source += "SPLIT_DIR = Path(" + repr(str(out/"official_split")) + ")\n"
+    else:
+        config.source=config.source.replace("DEMO_MODE = False","DEMO_MODE = True")
     kernel_root=out/"jupyter"
     kernel_dir=kernel_root/"kernels"/"hms-shared-qa"
     kernel_dir.mkdir(parents=True,exist_ok=True)
@@ -46,7 +51,7 @@ def main():
     assert not list(outputs.rglob("predictions_test.csv"))
     assert json.loads((outputs/"evaluation_status.json").read_text())["status"]=="not_run"
     print(json.dumps({"status":"PASS","cells":len(notebook.cells),"executed_code_cells":sum(c.cell_type=="code" for c in notebook.cells),
-                      "data":"synthetic only","model_training":False,"test_evaluation":False},indent=2))
+                      "data":"real HMS" if args.data_root else "synthetic only","model_training":False,"test_evaluation":False},indent=2))
 
 
 if __name__=="__main__":

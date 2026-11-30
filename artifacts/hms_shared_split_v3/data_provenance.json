@@ -1,0 +1,28 @@
+{
+  "date": "2026-11-30",
+  "source": "HMS competition ZIP supplied in Downloads",
+  "metadata_file_sha256": "e13cc8c7a040c6db5adfb850ee0c2e605365f7e1b7e34ee231c52717886a7886",
+  "rows": 106800,
+  "patients": 1950,
+  "eeg_ids": 17089,
+  "spectrogram_ids": 11138,
+  "test_evaluated": false,
+  "raw_data_committed": false,
+  "archive_name": "hms-harmful-brain-activity-classification.zip",
+  "archive_bytes": 19762787900,
+  "uncompressed_bytes": 26402595750,
+  "archive_top_dirs": {
+    "example_figures": 20,
+    "sample_submission.csv": 1,
+    "test.csv": 1,
+    "test_eegs": 1,
+    "test_spectrograms": 1,
+    "train.csv": 1,
+    "train_eegs": 17300,
+    "train_spectrograms": 11138
+  },
+  "archive_sha256": "aac405583892dddacd7bd9a45894fddf36fb16084476f76202db6e34d2031377",
+  "eeg_files": 17300,
+  "unreferenced_eeg_files": 211,
+  "missing_referenced_eeg_files": 0
+}

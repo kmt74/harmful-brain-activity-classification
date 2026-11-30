@@ -9,6 +9,7 @@ import torch
 from torch import nn
 
 from hms_eeg import shared_protocol as s
+torch.set_num_threads(1)
 
 
 @pytest.fixture(scope="module")
@@ -102,7 +103,7 @@ def test_train_and_final_test_boundary(demo,tmp_path,monkeypatch):
     assert config["best_epoch"]==1
     assert not (tmp_path/"dev"/"predictions_test.csv").exists()
     report=s.export_run_evaluation(frame,tmp_path/"dev")
-    assert report["split"]=="val" and report["protocol_version"]=="hms-shared-v2-test10"
+    assert report["split"]=="val" and report["protocol_version"]==s.PROTOCOL["version"]
     per_class=pd.read_csv(tmp_path/"dev/evaluation/per_class.csv")
     assert len(per_class)==6 and per_class.support.sum()==int(frame.fold.eq(1).sum())
     with pytest.raises(PermissionError):
@@ -145,3 +146,15 @@ def test_prediction_ids_and_quality_scope(demo,tmp_path):
     quality=s.signal_quality_audit(frame.head(2),root/"train_spectrograms")
     assert quality.error.isna().all() and (quality.invalid_fraction>0).all()
     with pytest.raises(FileNotFoundError): s.check_spec_files(frame,tmp_path/"missing")
+
+
+def test_embedded_split_restore(demo,tmp_path):
+    import base64,zlib
+    _,metadata=demo
+    _,manifest=s.freeze_or_load_split(metadata,tmp_path/"source",create=True)
+    payload=base64.b64encode(zlib.compress((tmp_path/"source/train_folds.csv").read_bytes())).decode()
+    s.restore_official_split(tmp_path/"restored",payload,manifest,manifest["fold_sha256"])
+    s.freeze_or_load_split(metadata,tmp_path/"restored",expected_sha256=manifest["fold_sha256"])
+    s.restore_official_split(tmp_path/"restored",payload,manifest,manifest["fold_sha256"])
+    with pytest.raises(ValueError,match="checksum"):
+        s.restore_official_split(tmp_path/"bad",payload,manifest,"wrong")

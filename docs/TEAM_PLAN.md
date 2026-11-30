@@ -2,8 +2,8 @@
 
 > **Cập nhật 30/11/2026:** yêu cầu mới là **mỗi người chạy một backbone** trên cùng preprocessing/loss/split.
 > Phân công hiện hành: TV1 Small CNN + split/prior; TV2 ResNet-18; TV3 EfficientNet-B0;
-> **Split hiện hành v2:** mục tiêu 80% train, 10% validation, 10% test; fold 2–9 / 1 / 0 trong 10 fold theo bệnh nhân.
-> Chưa chia dữ liệu thật, đợi nhóm tải xong và yêu cầu. Cuối mỗi notebook giữ cell đánh giá chung để xuất kết quả tổng hợp.
+> **Split hiện hành v3 đã khóa:** train 85.405, validation 10.677, test 10.718; fold 2–9 / 1 / 0 theo bệnh nhân.
+> Notebook nhúng mapping/hash, chỉ cần join/add competition data theo KAGGLE_SETUP.md. Cuối mỗi notebook giữ cell đánh giá chung.
 > TV4 EfficientNetV2-B3; TV5 ConvNeXt-Tiny + tổng hợp metric. Cả năm bàn giao model/config/log/predictions.
 > Dùng [notebook chung](../notebooks/00_shared_hms_pipeline.ipynb) và [giao thức mới](SHARED_PIPELINE_REVIEW.md).
 > Phần kế hoạch phía dưới giữ để tham khảo lịch sử, không còn giới hạn nhóm vào một CNN chính.

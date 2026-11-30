@@ -2,6 +2,21 @@
 
 Ngày kiểm tra 30/11/2026. Môi trường cục bộ Windows, Python 3.12.7, torch 2.15.0 CPU.
 
+## V3 kiểm chứng trên dữ liệu HMS thật
+
+- ZIP 19.762.787.900 byte được giải nén sang ổ D; đọc toàn bộ entry qua ZipFile không lỗi CRC. Archive SHA-256 trong data_provenance.json.
+- Metadata có 106.800 dòng, 1.950 bệnh nhân, 17.089 EEG ID, 11.138 spectrogram ID; không thiếu metadata/label_id trùng.
+- Split v3 cố định: train 85.405/1.561 bệnh nhân, validation 10.677/194, test 10.718/195. Sáu lớp đủ ở cả ba phần; không giao patient/eeg/spectrogram ID giữa fold.
+- `python -m pytest -q`: **21 passed**, bao gồm khôi phục split nhúng, checksum sai, tái sử dụng split và ranh giới train/final/test.
+- Full signal audit: **106.800 cửa sổ**, **0 lỗi cấu trúc**, **0 cửa sổ có kênh toàn lỗi/hằng**, khoảng 651 giây với 4 CPU workers. Không fit model hoặc tính metric test.
+- `python scripts/check_shared_notebook.py --data-root D:/Datasets/hms-harmful-brain-activity-classification --output runs/shared_notebook_hms_verified`: **PASS**, 28 cell / 15 code cell trong kernel riêng. Notebook khôi phục split nhúng và đối chiếu metadata/audit chung, tạo batch thật, kiểm tra loss, đánh giá prior trên validation. Không train backbone/test.
+- Notebook cũng chạy hết trên fixture tổng hợp ở `runs/shared_notebook_qa_v3_synthetic`.
+- Hình phân phối và ví dụ spectrogram train từ lần chạy thật đã được mở, kiểm tra trực quan. File notebook phát hành không lưu output tổng hợp.
+- Bản đồ split được pin SHA-256 và nhúng trực tiếp trong notebook; người chạy chỉ cần Add Input competition, không cần GitHub access hoặc dataset split riêng.
+
+Chưa triển khai/huấn luyện năm backbone, đo GPU hoặc đánh giá model trên test; cell đánh giá cuối ghi not_run đúng trạng thái.
+Các phần dưới lưu lịch sử kiểm chứng v2/v1 trước khi có dữ liệu thật.
+
 ## Cập nhật giao thức v2 giữ 10 phần trăm test
 
 - Chuyển sang 10 fold theo bệnh nhân: folds 2–9 train, fold 1 validation, fold 0 test, mục tiêu 80/10/10.

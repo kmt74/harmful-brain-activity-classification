@@ -4,8 +4,9 @@
 
 Mở [00_shared_hms_pipeline.ipynb](00_shared_hms_pipeline.ipynb) cho yêu cầu năm thành viên chạy năm backbone.
 Notebook độc lập với repo, chứa mapping/manifest, audit, preprocessing, DataLoader, KL và train/final/test loop.
-Chỉ điều phối viên tạo split; thành viên dùng `CREATE_SPLIT=False` và pin SHA-256.
-`build_model()` là phần việc của mỗi người. Chưa kèm dữ liệu HMS hoặc kết quả train thật.
+Split v3 từ dữ liệu thật và SHA-256 đã nhúng vào notebook; thành viên giữ `CREATE_SPLIT=False`, chỉ thêm competition HMS.
+Xem [hướng dẫn join competition, Add Input và lưu output](../docs/KAGGLE_SETUP.md).
+`build_model()` là phần việc của mỗi người. Kèm audit/split thật, không kèm EEG/spectrogram hay kết quả train model.
 
 ## Các notebook theo kế hoạch ban đầu
 

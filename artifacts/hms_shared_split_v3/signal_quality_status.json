@@ -1,0 +1,12 @@
+{
+  "scope": "full",
+  "checked_rows": 106800,
+  "total_rows": 106800,
+  "structural_errors": 0,
+  "metadata_sha256": "27760de7da7a84faf3fd7e858ca8beb318952e4e9998c464ad8073a2fdc2d566",
+  "fold_sha256": "e07d3d907e5780b82e65096f855a94a9573b9aa2d6e9a6e56bce8a37ddf10fd5",
+  "protocol_version": "hms-shared-v3-balanced-test10",
+  "per_window_audit_sha256": "b514a38aad3edd916b89bd7f6f403b51ce01bc68c443c8abab989b2f1287489c",
+  "elapsed_seconds": 650.83,
+  "test_evaluated": false
+}

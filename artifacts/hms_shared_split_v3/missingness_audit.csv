@@ -1,0 +1,4 @@
+split,rows,over_50_percent_missing,over_90_percent_missing
+test,10718,23,8
+train,85405,318,50
+val,10677,33,3
