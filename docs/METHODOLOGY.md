@@ -1,5 +1,11 @@
 # Giao thức thực nghiệm
 
+> **Giao thức hiện hành 30/11/2026:** [00_shared_hms_pipeline.ipynb](../notebooks/00_shared_hms_pipeline.ipynb)
+> và [SHARED_PIPELINE_REVIEW.md](SHARED_PIPELINE_REVIEW.md) quy định bảng năm backbone, KL batchmean chung,
+> fold 2–4 train / fold 1 validation / fold 0 test và manifest bắt buộc. Bảng mới chỉ khác model;
+> baseline EEG thô và thí nghiệm nhãn cứng trong phần dưới là đối chứng lịch sử/mở rộng.
+> Soft CE và KL có cùng gradient khi giữ nguyên target/reduction/trọng số, nên không chia thành hai giải pháp chính.
+
 ## Đơn vị dự đoán
 
 Một hàng trong `train.csv` tương ứng một đoạn EEG có offset và bộ phiếu chuyên gia. Mô hình trả sáu xác suất không âm, tổng bằng 1, theo thứ tự `seizure_vote`, `lpd_vote`, `gpd_vote`, `lrda_vote`, `grda_vote`, `other_vote`.

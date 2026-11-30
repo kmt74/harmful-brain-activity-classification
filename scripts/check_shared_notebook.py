@@ -1,0 +1,51 @@
+"""Execute the standalone notebook in an isolated working directory on synthetic data.
+
+Run with a Python environment containing torch, pyarrow, nbclient and ipykernel.
+The real deliverable keeps DEMO_MODE=False and contains no synthetic results.
+"""
+import argparse
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+import nbformat
+from nbclient import NotebookClient
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--output",type=Path,default=Path("runs/shared_notebook_qa"))
+    args=parser.parse_args()
+    root=Path(__file__).resolve().parents[1]
+    out=args.output.resolve()
+    out.mkdir(parents=True,exist_ok=True)
+    subprocess.run([sys.executable,str(root/"scripts/build_shared_notebook.py")],check=True)
+    notebook=nbformat.read(root/"notebooks/00_shared_hms_pipeline.ipynb",as_version=4)
+    nbformat.validate(notebook)
+    config=next(c for c in notebook.cells if "configuration" in c.metadata.get("tags",[]))
+    config.source=config.source.replace("DEMO_MODE = False","DEMO_MODE = True")
+    kernel_root=out/"jupyter"
+    kernel_dir=kernel_root/"kernels"/"hms-shared-qa"
+    kernel_dir.mkdir(parents=True,exist_ok=True)
+    (kernel_dir/"kernel.json").write_text(json.dumps({"argv":[sys.executable,"-m","ipykernel_launcher","-f","{connection_file}"],
+                                                   "display_name":"HMS shared QA","language":"python"}),encoding="utf-8")
+    old=os.environ.get("JUPYTER_PATH","")
+    os.environ["JUPYTER_PATH"]=str(kernel_root)+(os.pathsep+old if old else "")
+    client=NotebookClient(notebook,timeout=180,kernel_name="hms-shared-qa",resources={"metadata":{"path":str(out)}})
+    client.execute()
+    nbformat.write(notebook,out/"00_shared_hms_pipeline.executed.ipynb")
+    errors=[o for c in notebook.cells if c.cell_type=="code" for o in c.outputs if o.output_type=="error"]
+    assert not errors
+    outputs=out/"runs/hms_shared_outputs"
+    for filename in ("split_audit.csv","signal_quality_status.json","metrics_prior_val.json",
+                     "split_distributions.png","train_spectrogram_example.png"):
+        assert (outputs/filename).is_file(),filename
+    assert not list(outputs.rglob("predictions_test.csv"))
+    print(json.dumps({"status":"PASS","cells":len(notebook.cells),"executed_code_cells":sum(c.cell_type=="code" for c in notebook.cells),
+                      "data":"synthetic only","model_training":False,"test_evaluation":False},indent=2))
+
+
+if __name__=="__main__":
+    main()

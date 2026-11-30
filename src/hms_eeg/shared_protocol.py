@@ -1,0 +1,418 @@
+"""Frozen patient splits, common KL objective and model-independent training.
+
+The notebook builder embeds this module and its small dependencies verbatim.
+"""
+from __future__ import annotations
+
+import hashlib
+import importlib.metadata
+import json
+import random
+import time
+import warnings
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import torch
+from torch import nn
+from torch.nn import functional as F
+from sklearn.model_selection import StratifiedGroupKFold
+
+from .constants import CLASS_NAMES, VOTE_COLUMNS
+from .targets import normalized_votes, consensus_indices
+from .spectrogram_dataset import SpectrogramDataset, make_dataloader, make_raw_tensor, normalize_spectrogram
+from .evaluation import classification_metrics
+
+PROTOCOL = {
+    "version": "hms-shared-v1", "seed": 42, "folds": 5,
+    "test_fold": 0, "val_fold": 1, "train_folds": [2, 3, 4],
+    "class_order": list(VOTE_COLUMNS), "input_shape": [4, 100, 300],
+    "preprocess": "time-grid-odd-2s;600s;LL,RL,LP,RP;log1p;q995;window-channel-zscore;invalid=0",
+    "loss": "KL(q||softmax(logits));batchmean;no-class-or-vote-weight",
+    "augmentation": "none", "optimizer": "AdamW", "lr": 0.0003,
+    "weight_decay": 0.01, "batch_size": 16, "epochs": 15, "patience": 4,
+    "pretrained": False,
+}
+
+
+def file_sha256(path):
+    h = hashlib.sha256()
+    with Path(path).open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def json_hash(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=True).encode()).hexdigest()
+
+
+def metadata_hash(frame):
+    columns = ["label_id", "patient_id", "eeg_id", "spectrogram_id",
+               "spectrogram_label_offset_seconds", "expert_consensus", *VOTE_COLUMNS]
+    if "eeg_label_offset_seconds" in frame:
+        columns.append("eeg_label_offset_seconds")
+    canonical = frame.sort_values("label_id")[columns].to_csv(index=False, lineterminator="\n", float_format="%.12g")
+    return hashlib.sha256(canonical.encode()).hexdigest()
+
+
+def fold_mapping_hash(frame):
+    text = frame[["label_id", "fold"]].sort_values("label_id").to_csv(index=False, lineterminator="\n")
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def validate_shared_metadata(frame):
+    required = {"label_id", "patient_id", "eeg_id", "spectrogram_id",
+                "spectrogram_label_offset_seconds", "expert_consensus", *VOTE_COLUMNS}
+    if frame.empty or not required.issubset(frame):
+        raise ValueError(f"Empty metadata or missing columns: {sorted(required - set(frame))}")
+    for col in ("label_id", "patient_id", "eeg_id", "spectrogram_id"):
+        v = pd.to_numeric(frame[col], errors="raise").to_numpy(dtype=float)
+        if not np.isfinite(v).all() or (v < 0).any() or (v != np.floor(v)).any():
+            raise ValueError(f"Invalid integer IDs: {col}")
+    if frame.label_id.duplicated().any():
+        raise ValueError("Duplicate label_id")
+    for col in ("eeg_id", "spectrogram_id"):
+        if frame.groupby(col).patient_id.nunique().gt(1).any():
+            raise ValueError(f"{col} shared by patients; resolve identity before splitting")
+    for col in ("spectrogram_label_offset_seconds", "eeg_label_offset_seconds"):
+        if col in frame:
+            v = pd.to_numeric(frame[col], errors="raise").to_numpy(dtype=float)
+            if not np.isfinite(v).all() or (v < 0).any():
+                raise ValueError(f"Invalid offset: {col}")
+    normalized_votes(frame)
+    votes = frame[list(VOTE_COLUMNS)].to_numpy(dtype=float)
+    if (votes != np.floor(votes)).any():
+        raise ValueError("Votes must be integer counts")
+    consensus_indices(frame.expert_consensus)
+    if frame.patient_id.nunique() < 5:
+        raise ValueError("Need at least five patients")
+
+
+def assert_split_integrity(frame):
+    if not frame.fold.isin(range(5)).all() or set(frame.fold) != set(range(5)):
+        raise ValueError("Expected all five folds 0..4")
+    for col in ("patient_id", "eeg_id", "spectrogram_id"):
+        if frame.groupby(col).fold.nunique().gt(1).any():
+            raise ValueError(f"Leakage across folds: {col}")
+    for role, folds in (("train", [2, 3, 4]), ("val", [1]), ("test", [0])):
+        y = consensus_indices(frame.loc[frame.fold.isin(folds), "expert_consensus"])
+        if set(y) != set(range(6)):
+            raise ValueError(f"{role} lacks consensus classes; review group feasibility before any training")
+
+
+def freeze_or_load_split(frame, directory, *, create=False, expected_sha256=None, existing_folds=None):
+    """Coordinator creates once; consumers must pin the externally shared checksum.
+
+    existing_folds can import an already agreed train_folds.csv without reallocating patients.
+    """
+    validate_shared_metadata(frame)
+    frame = frame.sort_values("label_id").reset_index(drop=True).copy()
+    directory = Path(directory)
+    csv_path, manifest_path = directory / "train_folds.csv", directory / "split_manifest.json"
+    if csv_path.exists() != manifest_path.exists():
+        raise ValueError("Incomplete frozen split; do not overwrite it")
+    if csv_path.exists():
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        actual = file_sha256(csv_path)
+        if manifest["fold_sha256"] != actual:
+            raise ValueError("Fold checksum mismatch")
+        if manifest["metadata_sha256"] != metadata_hash(frame):
+            raise ValueError("Metadata changed since split freeze")
+        if manifest["protocol_sha256"] != json_hash(PROTOCOL):
+            raise ValueError("Protocol changed; coordinate a new version")
+        if not create and not expected_sha256:
+            raise ValueError("Consumers must set EXPECTED_SPLIT_SHA256 from coordinator")
+        if expected_sha256 and expected_sha256 != actual:
+            raise ValueError("Split differs from the coordinator's checksum")
+        mapping = pd.read_csv(csv_path)
+    else:
+        if not create:
+            raise FileNotFoundError("Attach coordinator's split folder; do not split independently")
+        if expected_sha256:
+            raise ValueError("Cannot create a split while expecting an existing checksum")
+        if existing_folds is not None:
+            mapping = pd.read_csv(existing_folds)[["label_id", "fold"]]
+        else:
+            fold = np.full(len(frame), -1, dtype=int)
+            sgkf = StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=42)
+            for k, (_, idx) in enumerate(sgkf.split(frame, consensus_indices(frame.expert_consensus), frame.patient_id)):
+                fold[idx] = k
+            mapping = frame[["label_id"]].assign(fold=fold)
+        joined = _join_split(frame, mapping)
+        assert_split_integrity(joined)
+        directory.mkdir(parents=True, exist_ok=True)
+        mapping.sort_values("label_id").to_csv(csv_path, index=False, lineterminator="\n")
+        manifest = {
+            "metadata_sha256": metadata_hash(frame), "fold_sha256": file_sha256(csv_path),
+            "protocol": PROTOCOL, "protocol_sha256": json_hash(PROTOCOL),
+            "source": "imported" if existing_folds is not None else "SGKF seed42 sorted label_id",
+            "sklearn_version": importlib.metadata.version("scikit-learn"),
+            "rows": len(frame), "patients": int(frame.patient_id.nunique()),
+        }
+        manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    joined = _join_split(frame, mapping)
+    assert_split_integrity(joined)
+    joined["split"] = np.where(joined.fold.eq(0), "test", np.where(joined.fold.eq(1), "val", "train"))
+    return joined, manifest
+
+
+def _join_split(frame, mapping):
+    if set(mapping.columns) != {"label_id", "fold"} or mapping.label_id.duplicated().any():
+        raise ValueError("Invalid mapping schema or duplicate ID")
+    if set(mapping.label_id) != set(frame.label_id):
+        raise ValueError("Fold IDs differ from metadata")
+    return frame.merge(mapping, on="label_id", how="left", validate="one_to_one")
+
+
+def split_audit(frame):
+    """Metadata-only descriptive audit, never a model-performance-based split search."""
+    rows = []
+    global_hard = np.bincount(consensus_indices(frame.expert_consensus), minlength=6) / len(frame)
+    global_soft = normalized_votes(frame).mean(axis=0)
+    for split, part in frame.groupby("split", sort=False):
+        hard = np.bincount(consensus_indices(part.expert_consensus), minlength=6)
+        q = normalized_votes(part)
+        row = {"split": split, "rows": len(part), "row_fraction": len(part)/len(frame),
+               "patients": int(part.patient_id.nunique()), "eegs": int(part.eeg_id.nunique()),
+               "spectrograms": int(part.spectrogram_id.nunique()),
+               "votes_median": float(part[list(VOTE_COLUMNS)].sum(axis=1).median()),
+               "agreement_mean": float(q.max(axis=1).mean()),
+               "hard_max_abs_gap": float(np.abs(hard/len(part) - global_hard).max()),
+               "soft_max_abs_gap": float(np.abs(q.mean(axis=0) - global_soft).max())}
+        for c, name in enumerate(CLASS_NAMES):
+            row[f"{name}_n"] = int(hard[c])
+            row[f"{name}_fraction"] = float(hard[c]/len(part))
+            row[f"{name}_soft_mean"] = float(q[:, c].mean())
+            row[f"{name}_patients"] = int(part.loc[consensus_indices(part.expert_consensus)==c, "patient_id"].nunique())
+        rows.append(row)
+    result = pd.DataFrame(rows)
+    if result[["hard_max_abs_gap", "soft_max_abs_gap"]].to_numpy().max() > 0.05:
+        warnings.warn("Class-distribution gap exceeds 5 percentage points; document group constraints. Never reroll by test score.")
+    return result
+
+
+def check_spec_files(frame, spec_dir):
+    missing = [int(v) for v in frame.spectrogram_id.unique() if not (Path(spec_dir)/f"{int(v)}.parquet").is_file()]
+    if missing:
+        raise FileNotFoundError(f"Missing {len(missing)} spectrogram files; first IDs: {missing[:10]}")
+
+
+def signal_quality_audit(frame, spec_dir):
+    """Read all supplied windows, report structural errors rather than silently dropping IDs."""
+    rows = []
+    for spec_id, group in frame.groupby("spectrogram_id", sort=True):
+        try:
+            spec = pd.read_parquet(Path(spec_dir)/f"{int(spec_id)}.parquet")
+            file_error = None
+        except Exception as exc:
+            spec, file_error = None, repr(exc)
+        for _, row in group.iterrows():
+            item = {"label_id": int(row.label_id), "split": row.split, "error": file_error}
+            if file_error is None:
+                try:
+                    raw = make_raw_tensor(spec, float(row.spectrogram_label_offset_seconds))
+                    valid = np.isfinite(raw) & (raw >= 0)
+                    x = normalize_spectrogram(raw)
+                    item.update(invalid_fraction=float(1-valid.mean()),
+                                empty_channels=int((valid.sum(axis=(1,2))==0).sum()),
+                                constant_channels=int((x.std(axis=(1,2)) < 1e-6).sum()))
+                except Exception as exc:
+                    item["error"] = repr(exc)
+            rows.append(item)
+    return pd.DataFrame(rows)
+
+
+def seed_everything(seed=42):
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
+    torch.backends.cudnn.benchmark = False
+    torch.backends.cudnn.deterministic = True
+
+
+def kl_loss(logits, target_probs):
+    if logits.ndim != 2 or logits.shape[1] != 6 or logits.shape != target_probs.shape or len(logits) == 0:
+        raise ValueError("Expected matching nonempty (B,6) logits and targets")
+    q = target_probs.float()
+    if not torch.isfinite(logits).all() or not torch.isfinite(q).all() or (q < 0).any():
+        raise ValueError("Nonfinite logits/targets or negative targets")
+    if not torch.allclose(q.sum(dim=1), torch.ones(len(q), device=q.device), atol=1e-5):
+        raise ValueError("Targets must sum to one")
+    return F.kl_div(F.log_softmax(logits.float(), dim=1), q, reduction="batchmean")
+
+
+def soft_ce_loss(logits, q):
+    return -(q.float() * F.log_softmax(logits.float(), dim=1)).sum(dim=1).mean()
+
+
+def loss_smoke_test():
+    z = torch.tensor([[1., -1., .5, .2, 0., -.3], [.1, .2, .3, .4, .5, .6]], requires_grad=True)
+    q = torch.tensor([[.6, .2, .1, 0., 0., .1], [0., 0., 0., 0., 0., 1.]])
+    ce, kl = soft_ce_loss(z, q), kl_loss(z, q)
+    g1 = torch.autograd.grad(ce, z, retain_graph=True)[0]
+    g2 = torch.autograd.grad(kl, z)[0]
+    entropy = -(q * q.clamp_min(1e-12).log()).sum(dim=1).mean()
+    assert torch.allclose(g1, g2, atol=1e-6)
+    assert torch.allclose(ce-kl, entropy, atol=1e-6)
+    assert torch.allclose(kl_loss(q.clamp_min(1e-12).log(), q), torch.tensor(0.), atol=1e-6)
+    return {"soft_ce": float(ce.detach()), "kl": float(kl.detach()), "same_gradient": True}
+
+
+def create_loaders(frame, spec_dir, *, stage="development", batch_size=16, seed=42):
+    if stage not in {"development", "final"}:
+        raise ValueError("Unknown training stage")
+    train = frame[frame.fold.isin([2,3,4] if stage=="development" else [1,2,3,4])].copy()
+    train_ds = SpectrogramDataset(train, spec_dir)
+    train_loader = make_dataloader(train_ds, batch_size=batch_size, shuffle=True, num_workers=0, seed=seed)
+    val_loader = None
+    if stage == "development":
+        val_loader = make_dataloader(SpectrogramDataset(frame[frame.fold.eq(1)], spec_dir), batch_size=batch_size)
+    return train_loader, val_loader
+
+
+@torch.no_grad()
+def predict(model, loader, device):
+    model.eval()
+    ids, probs = [], []
+    for batch in loader:
+        logits = model(batch["inputs"].to(device))
+        if logits.shape != (len(batch["inputs"]),6) or not torch.isfinite(logits).all():
+            raise ValueError("Model must return finite (B,6) logits")
+        ids.extend(batch["label_id"].tolist())
+        probs.append(logits.float().softmax(dim=1).cpu().numpy())
+    result = pd.DataFrame(np.concatenate(probs), columns=VOTE_COLUMNS)
+    result.insert(0, "label_id", ids)
+    return result
+
+
+def evaluate_predictions(reference, predictions):
+    if predictions.label_id.duplicated().any() or set(predictions.label_id) != set(reference.label_id):
+        raise ValueError("Predictions contain missing, extra or duplicated IDs")
+    joined = reference[["label_id"]].merge(predictions, on="label_id", validate="one_to_one")
+    return classification_metrics(normalized_votes(reference), joined[list(VOTE_COLUMNS)].to_numpy(),
+                                  consensus_indices(reference.expert_consensus))
+
+
+def train_common(model_factory, frame, spec_dir, run_dir, manifest, *, model_name,
+                 seed=42, stage="development", final_epochs=None):
+    """Fresh model each run; common optimizer/batch/objective; no test loader here."""
+    validate_shared_metadata(frame)
+    assert_split_integrity(frame)
+    if metadata_hash(frame) != manifest["metadata_sha256"] or fold_mapping_hash(frame) != manifest["fold_sha256"]:
+        raise ValueError("Training data differ from frozen manifest")
+    if manifest["protocol_sha256"] != json_hash(PROTOCOL):
+        raise ValueError("Training protocol differs from frozen manifest")
+    if stage == "final" and (final_epochs is None or int(final_epochs) != final_epochs or final_epochs < 1):
+        raise ValueError("Final epoch count must be fixed from validation first")
+    seed_everything(seed)
+    run_dir = Path(run_dir)
+    if run_dir.exists() and any(run_dir.iterdir()):
+        raise FileExistsError("Use a new run directory; preserve previous results")
+    run_dir.mkdir(parents=True, exist_ok=True)
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    model = model_factory().to(device)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=PROTOCOL["lr"], weight_decay=PROTOCOL["weight_decay"])
+    train_loader, val_loader = create_loaders(frame, spec_dir, stage=stage, seed=seed)
+    config = {"model_name": model_name, "seed": seed, "stage": stage, "protocol": PROTOCOL,
+              "split_sha256": manifest["fold_sha256"], "metadata_sha256": manifest["metadata_sha256"],
+              "parameters": sum(p.numel() for p in model.parameters()), "device": str(device),
+              "versions": {p: importlib.metadata.version(p) for p in ("numpy","pandas","scikit-learn","torch","pyarrow")}}
+    (run_dir/"config.json").write_text(json.dumps(config, indent=2), encoding="utf-8")
+    history, best, bad, best_epoch = [], float("inf"), 0, None
+    start = time.perf_counter()
+    for epoch in range(1, (int(final_epochs) if stage=="final" else PROTOCOL["epochs"]) + 1):
+        model.train()
+        total, count = 0., 0
+        for batch in train_loader:
+            optimizer.zero_grad(set_to_none=True)
+            logits = model(batch["inputs"].to(device))
+            loss = kl_loss(logits, batch["target_probs"].to(device))
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), 5.)
+            optimizer.step()
+            total += float(loss.detach()) * len(logits)
+            count += len(logits)
+        row = {"epoch": epoch, "train_kl": total/count}
+        if stage == "development":
+            predictions = predict(model, val_loader, device)
+            metrics = evaluate_predictions(frame[frame.fold.eq(1)], predictions)
+            row["val_kl"] = metrics["mean_kl"]
+            if row["val_kl"] < best:
+                best, bad, best_epoch = row["val_kl"], 0, epoch
+                torch.save(model.state_dict(), run_dir/"best.pt")
+                predictions.to_csv(run_dir/"predictions_val.csv", index=False)
+                (run_dir/"metrics_val.json").write_text(json.dumps(metrics,indent=2),encoding="utf-8")
+            else:
+                bad += 1
+        history.append(row)
+        pd.DataFrame(history).to_csv(run_dir/"history.csv", index=False)
+        print(row)
+        if stage=="development" and bad >= PROTOCOL["patience"]:
+            break
+    if stage=="development":
+        model.load_state_dict(torch.load(run_dir/"best.pt", map_location=device, weights_only=True))
+    else:
+        best_epoch = int(final_epochs)
+        torch.save(model.state_dict(), run_dir/"final.pt")
+    config.update(best_epoch=best_epoch, elapsed_seconds=time.perf_counter()-start)
+    (run_dir/"config.json").write_text(json.dumps(config,indent=2),encoding="utf-8")
+    return model, config
+
+
+def evaluate_test_once(model, frame, spec_dir, run_dir, *, unlock=False):
+    """Workflow lock, not access control: all team members already possess labelled metadata."""
+    if not unlock:
+        raise PermissionError("Test locked: freeze all five models/configurations first")
+    run_dir = Path(run_dir)
+    config = json.loads((run_dir/"config.json").read_text(encoding="utf-8"))
+    if config["stage"] != "final":
+        raise ValueError("Test requires a fresh final fit on folds 1..4")
+    validate_shared_metadata(frame)
+    assert_split_integrity(frame)
+    if metadata_hash(frame) != config["metadata_sha256"] or fold_mapping_hash(frame) != config["split_sha256"]:
+        raise ValueError("Test data differ from the final fit manifest")
+    if (run_dir/"test_access.json").exists():
+        raise FileExistsError("Test already opened for this run")
+    (run_dir/"test_access.json").write_text(json.dumps({"opened": True, "config_sha256": file_sha256(run_dir/"config.json")}),encoding="utf-8")
+    test = frame[frame.fold.eq(0)]
+    loader = make_dataloader(SpectrogramDataset(test, spec_dir), batch_size=PROTOCOL["batch_size"])
+    preds = predict(model, loader, next(model.parameters()).device)
+    metrics = evaluate_predictions(test, preds)
+    preds.to_csv(run_dir/"predictions_test.csv", index=False)
+    (run_dir/"metrics_test.json").write_text(json.dumps(metrics,indent=2),encoding="utf-8")
+    return metrics
+
+
+def make_demo_data(root):
+    """Small synthetic fixture for software checks only; never a result of HMS experiments."""
+    root = Path(root)
+    spec_dir = root/"train_spectrograms"
+    spec_dir.mkdir(parents=True,exist_ok=True)
+    rng = np.random.default_rng(42)
+    times = np.arange(1,640,2)
+    cols = [f"{region}_{freq:.2f}" for region in ("LL","RL","LP","RP") for freq in np.linspace(.59,19.92,100)]
+    rows = []
+    for patient in range(90):
+        spec_id = patient+1000
+        arr = rng.lognormal(size=(320,400)).astype("float32")
+        arr[50,:] = np.nan
+        spec = pd.DataFrame(arr,columns=cols)
+        spec.insert(0,"time",times)
+        spec.to_parquet(spec_dir/f"{spec_id}.parquet",index=False)
+        for segment, offset in enumerate((0.,40.)):
+            c = patient % 6
+            votes = [0]*6
+            votes[c] = 6
+            votes[(c+1)%6] += 2
+            row = {"label_id": patient*2+segment, "patient_id": patient, "eeg_id": patient+2000,
+                   "spectrogram_id": spec_id, "spectrogram_label_offset_seconds": offset,
+                   "eeg_label_offset_seconds": float(segment),
+                   "expert_consensus": ("Seizure","LPD","GPD","LRDA","GRDA","Other")[c]}
+            row.update(dict(zip(VOTE_COLUMNS,votes)))
+            rows.append(row)
+    pd.DataFrame(rows).to_csv(root/"train.csv",index=False)
+    return root

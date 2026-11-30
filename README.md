@@ -1,5 +1,11 @@
 # Phân loại các mẫu hoạt động điện não bất thường từ EEG
 
+**Cập nhật 30/11/2026:** dùng [notebook chung cho năm backbone](notebooks/00_shared_hms_pipeline.ipynb).
+Notebook tự chứa code chia/khóa split, audit, preprocessing spectrogram, KL loss và train loop;
+mỗi người chỉ triển khai `build_model()`. Xem [đối chiếu báo cáo, phân công và việc còn thiếu](docs/SHARED_PIPELINE_REVIEW.md)
+và [tổng hợp các nhánh](docs/BRANCH_INTEGRATION.md). Các mục baseline/phân công ban đầu bên dưới là bối cảnh lịch sử,
+không thay cho giao thức mới. Chưa có kết quả chạy HMS thật trong bản chuẩn bị này.
+
 Bài tập lớn môn **Khoa học thần kinh** dựa trên cuộc thi [HMS – Harmful Brain Activity Classification](https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/overview). Mục tiêu là dự đoán phân bố xác suất của sáu mẫu EEG: **SZ, LPD, GPD, LRDA, GRDA, Other**. Đây là phân loại **mẫu tín hiệu EEG**, không phải phân loại sáu bệnh.
 
 ## Câu hỏi nghiên cứu

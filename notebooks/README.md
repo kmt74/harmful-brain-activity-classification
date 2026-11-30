@@ -1,5 +1,14 @@
 # Notebooks của nhóm
 
+## Notebook chung hiện hành
+
+Mở [00_shared_hms_pipeline.ipynb](00_shared_hms_pipeline.ipynb) cho yêu cầu năm thành viên chạy năm backbone.
+Notebook độc lập với repo, chứa mapping/manifest, audit, preprocessing, DataLoader, KL và train/final/test loop.
+Chỉ điều phối viên tạo split; thành viên dùng `CREATE_SPLIT=False` và pin SHA-256.
+`build_model()` là phần việc của mỗi người. Chưa kèm dữ liệu HMS hoặc kết quả train thật.
+
+## Các notebook theo kế hoạch ban đầu
+
 Các tên dưới đây là **notebook cần tạo**, chưa phải notebook đã chạy. Phân công theo [TEAM_PLAN.md](../docs/TEAM_PLAN.md); nguồn tham khảo có link và hướng dẫn ở [REFERENCES.md](../docs/REFERENCES.md).
 
 | Notebook dự kiến | Người tạo | Nội dung tối thiểu |

@@ -1,5 +1,15 @@
 # Nghiên cứu và chọn mô hình (TV2)
 
+## Quyết định cho bảng năm backbone ngày 30 tháng 11 năm 2026
+
+Nhóm dùng Small CNN, ResNet-18, EfficientNet-B0, EfficientNetV2-B3 và ConvNeXt-Tiny trên cùng phổ Kaggle 4 kênh.
+Đây là đề xuất thực nghiệm, chưa phải thứ hạng chất lượng. Xem [bảng phân công và đối chiếu báo cáo](SHARED_PIPELINE_REVIEW.md)
+và [notebook chung](../notebooks/00_shared_hms_pipeline.ipynb). Khởi tạo từ đầu trong bảng chính để giữ cùng điều kiện.
+VIPEEGNet, CBraMod, MORGOTH và fusion là hướng mở rộng; không gọi backbone EfficientNetV2 trên phổ
+có sẵn là tái lập VIPEEGNet. Các mẫu cũ bên dưới dùng để ghi thêm nghiên cứu và lý do chọn.
+
+## Mẫu kế hoạch ban đầu
+
 **Hạn chốt:** 27/11/2026. Điền sau khi xem dữ liệu spectrogram thật và thống nhất với TV3/TV4.
 
 Theo checklist TV2 trong [TEAM_PLAN.md](TEAM_PLAN.md). Đọc theo [lộ trình TV2](REFERENCES.md#tv2); ghi phiên bản nguồn thực dùng bên dưới. Các ô chưa điền là công việc cần thực hiện.

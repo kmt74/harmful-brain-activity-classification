@@ -1,0 +1,411 @@
+"""Build the standalone Vietnamese team notebook from the reviewed common code."""
+from pathlib import Path
+import ast
+import json
+import textwrap
+
+ROOT = Path(__file__).resolve().parents[1]
+cells = []
+
+
+def md(text):
+    cells.append({"cell_type":"markdown", "metadata":{}, "source":textwrap.dedent(text).strip().splitlines(True)})
+
+
+def code(text, tag=None):
+    cells.append({"cell_type":"code", "metadata":{"tags":[tag]} if tag else {},
+                  "source":textwrap.dedent(text).strip().splitlines(True), "outputs":[], "execution_count":None})
+
+
+def inline_module(name):
+    source = (ROOT/"src"/"hms_eeg"/f"{name}.py").read_text(encoding="utf-8")
+    tree = ast.parse(source)
+    removed = set()
+    for node in tree.body:
+        if isinstance(node, ast.ImportFrom) and (node.level or node.module == "__future__"):
+            removed.update(range(node.lineno, node.end_lineno+1))
+    return "\n".join(line for n,line in enumerate(source.splitlines(),1) if n not in removed)
+
+
+md('''
+# Notebook chung cho năm mô hình HMS
+
+**Mục tiêu:** tạo một bộ train/validation/test cố định, cùng tiền xử lý spectrogram và cùng KL loss.
+Mỗi người chỉ thay `build_model()`; notebook chứa toàn bộ code cần thiết, không cần clone repo.
+Đơn vị dự đoán là **một `label_id`**, đơn vị độc lập để chia tập là **bệnh nhân `patient_id`**.
+Đầu vào `(B,4,100,300)` → backbone → **6 logits** → phân bố phiếu chuyên gia.
+
+**Trạng thái 30/11/2026:** đã đọc ba báo cáo Word và notebook TV3; chưa có dữ liệu HMS thật trong checkout.
+Các số liệu HMS nêu trong báo cáo nguồn chưa được notebook này tái đo. Không có kết quả train/test thật được tạo sẵn.
+`DEMO_MODE=True` chỉ để kiểm thử phần mềm bằng dữ liệu tổng hợp; không đưa số đó vào báo cáo BTL.
+
+## 1. Đối chiếu báo cáo và quyết định chung
+
+| Nguồn được đọc | Nội dung dùng được | Việc còn thiếu |
+|---|---|---|
+| Bao_cao_Loss_HMS.docx | Nhãn phiếu mềm, KL chính; Soft CE và KL cùng gradient | Chạy kiểm tra và train trên split chung; Hard CE chỉ làm ablation phụ |
+| Báocao.docx | Crop 600 giây theo offset, bốn vùng, mask → log1p → quantile 99,5% → Z-score từng cửa sổ | Báo cáo ghi kiểm tra ít mẫu; cần audit toàn tập, tích hợp split chính thức và đo KL validation |
+| Khao_sat_mo_hinh_HMS_EEG_2026.docx | Phân biệt single model/ensemble; lưu ý tiền huấn luyện và rò rỉ | VIPEEGNet/CBraMod/MORGOTH/fusion có đầu vào khác; chưa có kết quả nội bộ để xếp hạng |
+| 03_spectrogram_dataset.ipynb | Có code xử lý, loader, loss và test | Bản được gửi có 46 cell và không lưu output; không coi các chữ PASS trong code là bằng chứng đã chạy |
+
+Nội dung tài liệu là tư liệu tham khảo. Các đề xuất “chạy fusion”, “đổi loss”, “lọc nhiều phiếu” trong báo cáo
+không tự trở thành yêu cầu của thí nghiệm chính. Giao thức này ưu tiên yêu cầu hiện tại: **chỉ khác backbone**.
+
+KL: `mean_i sum_c q_ic log(q_ic/p_ic)`, với `q = vote/sum(vote)` và `p = softmax(logits)`.
+Soft CE = KL + entropy(q); cùng gradient khi target, trọng số và reduction giống nhau.
+Không chia hai người chạy Soft CE và KL như hai phương pháp độc lập. Không gán điểm Kaggle trong tài liệu cho model nhóm tự train.
+''')
+md('''
+## 2. Phân công năm người
+
+Đây là đề xuất ban đầu theo báo cáo hiện có; thay TV1–TV5 bằng tên thật. Cả năm đều chạy cùng notebook.
+
+| Người | Backbone / tên triển khai | Vai trò đối chiếu |
+|---|---|---|
+| TV1 | `small_cnn`: 3 khối Conv2d → GroupNorm/ReLU → Pool, global average pool → Linear(6) | Baseline gọn từ đầu; thêm prior phân bố train để kiểm tra |
+| TV2 | `resnet18` | CNN residual; `in_chans=4`, `num_classes=6` |
+| TV3 | `efficientnet_b0` | Backbone gọn gần hướng EfficientNet đã khảo sát |
+| TV4 | `tf_efficientnetv2_b3` | Đối chiếu họ EfficientNetV2 của tài liệu VIPEEGNet |
+| TV5 | `convnext_tiny` | Đối chiếu họ ConvNeXt xuất hiện trong khảo sát hệ thống mạnh |
+
+TV4 dùng **EfficientNetV2-B3 trên phổ Kaggle**, không gọi đây là tái lập VIPEEGNet: VIPEEGNet có EEG-to-image và xử lý vùng trung tâm riêng.
+CBraMod, MORGOTH, WaveNet/1D CNN, Attention-Mamba và HMS-CAF là hướng mở rộng sau bảng chính vì cần EEG thô,
+adapter, nguồn weights hoặc fusion khác. Muốn so các hệ thống đó phải thiết kế thí nghiệm riêng,
+giữ split/nhãn/metric chung và ghi rõ đầu vào khác; kiểm tra trùng bệnh nhân với nguồn tiền huấn luyện.
+
+**Điều kiện bảng chính:** tất cả khởi tạo ngẫu nhiên (`pretrained=False`), cùng input, loss, seed 42, AdamW,
+learning rate 3e-4, weight decay 1e-2, batch 16, tối đa 15 epoch, patience 4, không augmentation, không lọc phiếu,
+không class weighting, không ensemble/calibration. Chọn checkpoint bằng KL validation nhỏ nhất.
+Đây là so sánh kiến trúc dưới ngân sách cố định, chưa phải tối ưu khả năng tối đa mỗi kiến trúc.
+Chạy một seed trước; nếu đủ GPU, cả năm cùng chạy thêm seed 43 và 44. Không chỉ chọn seed có điểm đẹp.
+Nếu OOM, thống nhất batch mới cho cả bảng hoặc dùng gradient accumulation có ghi rõ; không tự thay preprocessing.
+
+Mỗi người giao `build_model`, tên/phiên bản kiến trúc, số tham số, cấu hình, history, checkpoint,
+`predictions_val.csv` theo `label_id`, KL/F1, thời gian và GPU. Cùng nhau khóa cả năm cấu hình trước khi mở test.
+''')
+md('''
+## 3. Cách dùng và cấu hình
+
+1. Gắn dataset HMS có `train.csv` và `train_spectrograms/` vào Kaggle, hoặc đặt `DATA_ROOT` trên máy.
+2. **Một người điều phối** chạy `CREATE_SPLIT=True` đúng một lần. Nếu nhóm đã có fold chính thức,
+   đặt `EXISTING_FOLDS` để nhập lại, không tạo split mới. Dữ liệu và split cũ không bị ghi đè.
+3. Bàn giao nguyên thư mục split gồm `train_folds.csv`, `split_manifest.json` qua Kaggle Dataset private có phiên bản
+   hoặc thư mục dùng chung, cùng chuỗi SHA-256 gửi cho cả nhóm. Không cần chép các file Parquet thành ba bản.
+4. Bốn người còn lại và mọi lần chạy chính thức đặt `CREATE_SPLIT=False`, trỏ `SPLIT_DIR` vào bản được giao,
+   điền `EXPECTED_SPLIT_SHA256`. Thiếu/sai ID, checksum, metadata hoặc giao thức thì dừng.
+5. Chạy các cell audit/loader/loss; triển khai `build_model` theo mục 10. Bật `RUN_TRAIN` khi sẵn sàng.
+6. Test chỉ dùng sau khi khóa cả bảng. Fit mới trên folds 1–4, số epoch lấy từ lần development đã chốt;
+   không early stopping trên test. Không dùng test Kaggle thiếu nhãn để tính điểm nội bộ.
+
+Thư viện: Python 3.10+, numpy, pandas, pyarrow, scikit-learn, matplotlib, torch.
+Nếu triển khai tên model có sẵn bằng timm, cài thêm `timm` và phiên bản torchvision khớp torch;
+kiểm tra tên bằng `timm.list_models()` rồi khóa cùng phiên bản cho nhóm. Notebook không tự cài/gỡ gói.
+''')
+code('''
+from pathlib import Path
+import json
+import os
+
+DEMO_MODE = False
+DATA_ROOT = None  # ví dụ Path(r"D:/HMS") hoặc /kaggle/input/...; None = tìm HMS trên Kaggle
+CREATE_SPLIT = True  # chỉ người điều phối; các thành viên khác phải đổi False
+SPLIT_DIR = Path("/kaggle/working/hms_shared_split" if Path("/kaggle").exists() else "runs/hms_shared_split")
+EXPECTED_SPLIT_SHA256 = None  # bắt buộc khi CREATE_SPLIT=False
+EXISTING_FOLDS = None  # Path tới fold chính thức nếu nhóm đã chốt trước đó
+OUT_DIR = Path("/kaggle/working/hms_shared_outputs" if Path("/kaggle").exists() else "runs/hms_shared_outputs")
+RUN_FULL_SIGNAL_AUDIT = False  # True: đọc mọi cửa sổ, có thể lâu; cần hoàn tất trước thực nghiệm chính
+RUN_TRAIN = False
+RUN_FINAL = False
+UNLOCK_TEST = False
+MODEL_NAME = "small_cnn"  # đổi theo người phụ trách
+SEED = 42
+FINAL_EPOCHS = None  # điền best_epoch từ development đã chốt; không chọn bằng test
+''', "configuration")
+md('''
+## 4. Nhãn, metric và xử lý spectrogram dùng chung
+
+Code sau được đóng gói từ repo; thứ tự lớp cố định SZ, LPD, GPD, LRDA, GRDA, Other.
+`expert_consensus` dùng cho F1/confusion matrix; không thay nó bằng argmax phiếu khi hòa phiếu.
+KL dùng cả sáu tỷ lệ phiếu. Không smoothing target hoặc cân trọng số số phiếu trong bảng chính.
+
+Crop giữ `[offset, offset+600)` giây. Lưới hiện hành giả định tâm bin thời gian `1,3,5,...` với bước 2 giây,
+kể cả offset lẻ. Mốc mất được reindex thành NaN đúng vị trí. Nếu dữ liệu không theo lưới, dừng để kiểm tra;
+không sửa timestamp hoặc cắt từ đầu file một cách ngầm định. Cửa sổ rỗng bị từ chối.
+Thứ tự vùng `LL,RL,LP,RP`; mỗi vùng 100 bin sắp theo **giá trị tần số**, không sắp chuỗi.
+
+Mask bỏ NaN/Inf/số âm khỏi thống kê → log1p → clip phân vị 0.995 → Z-score riêng từng vùng/cửa sổ → điền 0.
+Kênh hằng hoặc toàn lỗi thành 0; audit phải báo tần suất những trường hợp này. Không thêm bước resize, montage hay lọc EEG thô.
+Đây là chuẩn hóa **từng mẫu**, tính từ chính input của mẫu đó, có thể áp dụng lúc suy luận, không fit từ tập test.
+Nếu đổi sang chuẩn hóa toàn tập, mọi tham số phải fit chỉ trên train rồi đóng băng. Giữ nguyên phương pháp cho cả năm người.
+''')
+for name in ("constants", "targets", "evaluation", "spectrogram_dataset"):
+    code(inline_module(name))
+md('''
+## 5. Chia theo bệnh nhân và khóa danh sách ID
+
+Giữ cách chia 5 fold của repo: `StratifiedGroupKFold(5,shuffle=True,random_state=42)`.
+Fold 0 test; fold 1 validation; fold 2–4 train. Tỷ lệ **xấp xỉ** 20/20/60 theo số đoạn,
+không cam kết đúng tỷ lệ số bệnh nhân. Sắp theo `label_id` trước khi tạo; chỉ dùng bản ID đã khóa sau đó,
+không tái tạo ở các máy khác vì phiên bản thư viện/thứ tự dữ liệu có thể khác.
+
+Stratification cố gắng giữ phân bố consensus, không bảo đảm mọi phân bố giống hệt nhau.
+Audit bổ sung cả phân bố nhãn mềm, số bệnh nhân mỗi lớp, số đoạn/bệnh nhân, số phiếu và độ đồng thuận.
+Nếu bệnh nhân rất mất cân đối, độc lập bệnh nhân được ưu tiên hơn tỷ lệ đẹp.
+Mọi lớp phải xuất hiện trong train/val/test; nếu bất khả thi, phải sửa giao thức công khai trước khi train.
+Chênh lệch lớp >5 điểm phần trăm là cảnh báo mô tả, không phải lý do dò seed theo điểm test.
+
+Không chia ngẫu nhiên từng hàng, từng cửa sổ, theo `eeg_id` đơn lẻ hoặc theo class rồi ghép lại.
+Toàn bộ các đoạn chồng lấn của một bệnh nhân phải ở cùng fold. Kiểm tra thêm `eeg_id` và `spectrogram_id`.
+Nếu một ID tín hiệu gắn nhiều bệnh nhân, dừng để điều tra, không tiếp tục với một phép chia có thể rò rỉ.
+Metadata-only audit phục vụ chia tập được phép dùng toàn bộ nhãn; không dùng điểm model trên test để quyết định split.
+''')
+code(inline_module("shared_protocol"))
+code('''
+OUT_DIR.mkdir(parents=True, exist_ok=True)
+if DEMO_MODE:
+    print("DỮ LIỆU TỔNG HỢP — CHỈ KIỂM THỬ CODE, KHÔNG PHẢI HMS")
+    DATA_ROOT = make_demo_data(OUT_DIR / "synthetic_data")
+    # Demo có namespace riêng, không ghi đè split thật.
+    SPLIT_DIR = OUT_DIR / "synthetic_split"
+    CREATE_SPLIT, EXPECTED_SPLIT_SHA256, EXISTING_FOLDS = True, None, None
+elif DATA_ROOT is None:
+    candidates = [p.parent for p in Path("/kaggle/input").rglob("train.csv")
+                  if (p.parent / "train_spectrograms").is_dir()]
+    if len(candidates) != 1:
+        raise FileNotFoundError("Hãy đặt DATA_ROOT trỏ đúng HMS; không tự chọn khi thiếu hoặc có nhiều dataset")
+    DATA_ROOT = candidates[0]
+DATA_ROOT = Path(DATA_ROOT)
+SPEC_DIR = DATA_ROOT / "train_spectrograms"
+metadata = pd.read_csv(DATA_ROOT / "train.csv")
+validate_shared_metadata(metadata)
+check_spec_files(metadata, SPEC_DIR)
+frame, split_manifest = freeze_or_load_split(metadata, SPLIT_DIR,
+    create=CREATE_SPLIT, expected_sha256=EXPECTED_SPLIT_SHA256, existing_folds=EXISTING_FOLDS)
+print("Metadata rows:", len(frame), "Patients:", frame.patient_id.nunique())
+print("Fold SHA-256 bàn giao:", split_manifest["fold_sha256"])
+print("Protocol:", split_manifest["protocol_sha256"])
+display(pd.crosstab(frame.fold, frame.split))
+''')
+md('''
+## 6. Khảo sát phân phối và kiểm tra rò rỉ
+
+Các bảng dùng toàn bộ metadata chỉ để kiểm kê giao thức. Hình tín hiệu minh họa ở phần sau chỉ lấy từ train.
+Không cần “cân bằng tuyệt đối” số mẫu sáu lớp giữa các tập: giữ gần phân bố gốc giúp đánh giá khách quan hơn.
+Không undersample/oversample trước chia; bảng chính dùng toàn bộ dòng hợp lệ, shuffle train, không sampler cân lớp.
+Phân bố phiếu trung bình theo đoạn khác tỷ lệ tổng phiếu toàn tập; notebook báo cả hai để tránh nhầm.
+''')
+code('''
+audit = split_audit(frame)
+audit.to_csv(OUT_DIR / "split_audit.csv", index=False)
+display(audit)
+display(frame.groupby(["split","patient_id"]).size().groupby(level=0).describe())
+display(frame.groupby("split")[["spectrogram_label_offset_seconds"]].describe())
+vote_totals = frame.groupby("split")[list(VOTE_COLUMNS)].sum()
+display(vote_totals.div(vote_totals.sum(axis=1), axis=0).rename_axis("total_vote_mass"))
+for group in ("patient_id","eeg_id","spectrogram_id"):
+    assert frame.groupby(group).fold.nunique().eq(1).all(), group
+print("PASS: patient/eeg/spectrogram IDs không giao nhau giữa các fold")
+print("Metadata consensus differs from vote argmax (including ties):",
+      int((consensus_indices(frame.expert_consensus) != normalized_votes(frame).argmax(axis=1)).sum()))
+
+import matplotlib.pyplot as plt
+fig, axes = plt.subplots(1, 2, figsize=(13,4), constrained_layout=True)
+for split in ("train","val","test"):
+    part = audit.set_index("split").loc[split]
+    axes[0].plot(CLASS_NAMES,[part[f"{c}_fraction"] for c in CLASS_NAMES],marker="o",label=split)
+    axes[1].plot(CLASS_NAMES,[part[f"{c}_soft_mean"] for c in CLASS_NAMES],marker="o",label=split)
+axes[0].set_title("Consensus distribution by segment")
+axes[1].set_title("Mean soft target by segment")
+for ax in axes:
+    ax.set_ylabel("Proportion")
+    ax.legend()
+fig.savefig(OUT_DIR / "split_distributions.png", dpi=150)
+plt.show()
+plt.close(fig)
+''')
+md('''
+## 7. Audit chất lượng tín hiệu và hình minh họa
+
+Mặc định đọc tối đa 12 mẫu **train** để smoke test, không kết luận chất lượng toàn tập từ số này.
+Đặt `RUN_FULL_SIGNAL_AUDIT=True` để kiểm tra mọi cửa sổ sau khi chốt quy tắc; chỉ tổng hợp lỗi kỹ thuật ở test,
+không xem dạng sóng test để thiết kế phương pháp. Kết quả phải ghi phạm vi `sampled_train` hay `full`.
+Không tự bỏ mẫu bị lỗi: nếu có lỗi cấu trúc, điều phối viên xử lý nguồn dữ liệu rồi phát hành manifest mới cho cả nhóm.
+Không lọc ít phiếu hoặc thiếu nhiều riêng cho từng model. Audit thiếu/constant giúp ghi giới hạn và phân tích nhóm chất lượng.
+Lưu ý: kiểm tra ID không phát hiện bản sao tín hiệu được đổi tên. Nếu dữ liệu được sao chép/ghép từ nhiều nguồn,
+cần thêm checksum nội dung và xác minh bệnh nhân gốc trước khi đóng băng; không tuyên bố đã loại mọi kiểu rò rỉ.
+''')
+code('''
+scope = frame if RUN_FULL_SIGNAL_AUDIT else frame[frame.split.eq("train")].head(12)
+quality = signal_quality_audit(scope, SPEC_DIR)
+quality.to_csv(OUT_DIR / "signal_quality.csv", index=False)
+quality_status = {"scope": "full" if RUN_FULL_SIGNAL_AUDIT else "sampled_train",
+                  "checked_rows": len(scope), "total_rows": len(frame),
+                  "structural_errors": int(quality.error.notna().sum())}
+(OUT_DIR / "signal_quality_status.json").write_text(json.dumps(quality_status,indent=2),encoding="utf-8")
+display(quality_status)
+display(quality.groupby("split").agg(rows=("label_id","size"), errors=("error","count")))
+if quality.error.notna().any():
+    display(quality[quality.error.notna()].head())
+    raise ValueError("Structural signal errors: resolve centrally; do not drop IDs per model")
+display(quality.groupby("split")[["invalid_fraction","empty_channels","constant_channels"]].describe())
+
+example = frame[frame.split.eq("train")].iloc[0]
+raw = make_raw_tensor(pd.read_parquet(SPEC_DIR / f"{int(example.spectrogram_id)}.parquet"),
+                      float(example.spectrogram_label_offset_seconds))
+x = normalize_spectrogram(raw)
+fig, axes = plt.subplots(4, 2, figsize=(13,9), constrained_layout=True)
+for c, region in enumerate(("LL","RL","LP","RP")):
+    axes[c,0].imshow(np.log1p(np.where(np.isfinite(raw[c]) & (raw[c]>=0),raw[c],np.nan)),
+                     origin="lower", aspect="auto")
+    axes[c,1].imshow(x[c], origin="lower", aspect="auto")
+    axes[c,0].set_ylabel(f"{region} frequency bin")
+axes[0,0].set_title("Log power before clipping/normalization")
+axes[0,1].set_title("Common normalized input")
+for ax in axes[-1]:
+    ax.set_xlabel("2-second time bin within selected window")
+fig.suptitle(f"TRAIN label_id={int(example.label_id)}, offset={example.spectrogram_label_offset_seconds}s")
+fig.savefig(OUT_DIR / "train_spectrogram_example.png", dpi=150)
+plt.show()
+plt.close(fig)
+''')
+md('''
+## 8. DataLoader và loss chung
+
+Development loader chỉ chứa train/validation; chưa tạo test loader. Validation không shuffle, không augmentation,
+không drop_last. Dùng `num_workers=0` cho khả năng chạy trên Windows/Kaggle; có thể tăng đồng bộ sau khi đo I/O.
+Loader giữ `label_id` và target đúng dòng, không dùng ID bệnh nhân/EEG làm feature cho model.
+Loss nhận logits, không softmax hai lần; `batchmean` tránh chia thêm số lớp khi dùng KL.
+''')
+code('''
+seed_everything(SEED)
+train_loader, val_loader = create_loaders(frame, SPEC_DIR, seed=SEED)
+batch = next(iter(train_loader))
+assert batch["inputs"].shape[1:] == (4,100,300)
+assert torch.isfinite(batch["inputs"]).all()
+assert torch.allclose(batch["target_probs"].sum(dim=1),torch.ones(len(batch["label_id"])),atol=1e-5)
+print({k:tuple(v.shape) for k,v in batch.items()})
+print(loss_smoke_test())
+''')
+md('''
+## 9. Prior baseline không học từ tín hiệu
+
+Dự đoán trung bình soft target của **train folds 2–4** cho mọi mẫu validation. Đây là mốc tối thiểu;
+không dùng phân bố toàn dữ liệu hoặc phân bố validation để fit prior.
+KL chính theo từng đoạn; bổ sung macro-F1/confusion matrix theo consensus. Không diễn giải là chẩn đoán sáu bệnh.
+''')
+code('''
+train_part, val_part = frame[frame.split.eq("train")], frame[frame.split.eq("val")]
+prior = normalized_votes(train_part).mean(axis=0)
+prior_predictions = pd.DataFrame(np.tile(prior,(len(val_part),1)),columns=VOTE_COLUMNS)
+prior_predictions.insert(0,"label_id",val_part.label_id.to_numpy())
+prior_metrics = evaluate_predictions(val_part, prior_predictions)
+prior_predictions.to_csv(OUT_DIR / "predictions_prior_val.csv",index=False)
+(OUT_DIR / "metrics_prior_val.json").write_text(json.dumps(prior_metrics,indent=2),encoding="utf-8")
+display(prior_metrics)
+''')
+md('''
+## 10. Hợp đồng backbone và train loop dùng chung
+
+Mỗi người chỉ viết phần thân `build_model()`, trả về `torch.nn.Module`.
+`forward(inputs)` nhận float32 `(B,4,100,300)`, trả **logits `(B,6)` hữu hạn**, không trả softmax hoặc tuple.
+Tất cả giữ nguyên kích thước, bốn vùng và thứ tự lớp. Không lén resize/đổi kênh/chuẩn hóa trong model.
+Khởi tạo từ đầu, không tải HMS pretrained hoặc checkpoint đã nhìn thấy bệnh nhân test.
+Với timm, giao diện thường là `timm.create_model(MODEL_NAME, pretrained=False, in_chans=4, num_classes=6)`;
+phải kiểm tra forward trước, notebook không cam kết các phiên bản thư viện đều hỗ trợ mọi tên.
+
+Train loop dưới đây dùng chung KL, optimizer, clip gradient, seed, epoch và lưu checkpoint.
+Bản cơ sở dùng float32; nếu chuyển AMP phải chuyển đồng bộ và ghi phiên bản/cấu hình cho cả nhóm.
+Chưa bật train trước khi model được viết và audit toàn tập đã hoàn tất. Không lấy số smoke test làm kết quả thực nghiệm.
+''')
+code('''
+def build_model():
+    # Chỉ thay phần này. Ghi tên kiến trúc và cấu hình chính xác vào báo cáo.
+    raise NotImplementedError("Triển khai backbone được phân công: input (B,4,100,300), output 6 logits")
+
+if RUN_TRAIN:
+    if not RUN_FULL_SIGNAL_AUDIT:
+        raise RuntimeError("Hoàn tất audit toàn bộ tín hiệu trước lần train chính thức")
+    if DEMO_MODE:
+        raise RuntimeError("Không chạy thí nghiệm chính thức trên dữ liệu tổng hợp")
+    probe = build_model()
+    with torch.no_grad():
+        result = probe(batch["inputs"][:2])
+        assert result.shape == (2,6) and torch.isfinite(result).all()
+    del probe
+    development_dir = OUT_DIR / f"{MODEL_NAME}_seed{SEED}_development"
+    model, development_config = train_common(build_model, frame, SPEC_DIR, development_dir,
+        split_manifest, model_name=MODEL_NAME, seed=SEED)
+    print("Best epoch:", development_config["best_epoch"])
+else:
+    print("Chưa train backbone; pipeline dữ liệu và loss đã sẵn sàng để nhóm triển khai")
+''')
+md('''
+## 11. Fit cuối và test nội bộ
+
+Sau khi cả năm đã chốt kiến trúc/cấu hình bằng validation, bật `RUN_FINAL`, đặt `FINAL_EPOCHS`
+bằng số epoch đã khóa. Hàm khởi tạo model mới và fit **folds 1–4**; không dùng checkpoint development tiếp tục train.
+Sau đó `UNLOCK_TEST=True` mới đọc test vào loader. Dùng test đúng một đợt báo cáo cho cả năm mô hình đã chốt;
+không chọn mô hình rồi chạy lại hyperparameter dựa trên test. Model lựa chọn chính được xác định bằng validation.
+Test có thể báo bảng cả năm; nếu bảng test đổi thứ tự hạng, vẫn báo trung thực và không tuning lại.
+Khóa bằng code là quy ước làm việc, không phải cơ chế bảo mật vì cả nhóm giữ metadata có nhãn.
+
+Tham số/thống kê toàn tập nếu được bổ sung về sau phải fit lại trên folds 1–4 trong giai đoạn final.
+Chuẩn hóa từng mẫu hiện tại không có tham số toàn tập để fit lại.
+''')
+code('''
+if RUN_FINAL:
+    if DEMO_MODE or not RUN_FULL_SIGNAL_AUDIT:
+        raise RuntimeError("Final yêu cầu dữ liệu thật và audit đầy đủ")
+    final_dir = OUT_DIR / f"{MODEL_NAME}_seed{SEED}_final"
+    final_model, final_config = train_common(build_model, frame, SPEC_DIR, final_dir,
+        split_manifest, model_name=MODEL_NAME, seed=SEED, stage="final", final_epochs=FINAL_EPOCHS)
+    if UNLOCK_TEST:
+        display(evaluate_test_once(final_model, frame, SPEC_DIR, final_dir, unlock=True))
+    else:
+        print("Đã fit final; test vẫn khóa")
+else:
+    print("Final fit/test chưa chạy")
+''')
+md('''
+## 12. Những phần phải hoàn thiện trước khi nộp
+
+- **Dữ liệu thật:** ghi phiên bản HMS, ngày truy cập, số dòng/bệnh nhân/EEG/spectrogram thực tế; xác nhận đủ dữ liệu có nhãn.
+- **Manifest chung:** điều phối viên phát hành một split; mọi người xác nhận cùng SHA-256. Không chép thư mục demo làm split thật.
+- **Audit toàn tập:** timestamp, offset, bin tần số, file thiếu, cửa sổ lỗi/rỗng, tỷ lệ thiếu, kênh hằng, phân phối số phiếu/độ đồng thuận.
+  Cần điều tra bản sao tín hiệu và định danh gốc nếu dữ liệu đã ghép nhiều nguồn. Audit mẫu vài file chưa thay thế bước này.
+- **Tiền xử lý:** phương pháp TV3 là baseline được chốt chung, chưa chứng minh tối ưu. Nếu làm ablation clipping/normalization,
+  chỉ trên validation, chốt một phương pháp rồi chạy lại đồng bộ trước bảng so backbone.
+- **Thực nghiệm:** mỗi người viết backbone, smoke forward/backward, thử overfit ít mẫu train để bắt lỗi,
+  rồi train đầy đủ; cùng ngân sách tuning và tài nguyên ghi rõ. Không đưa metric overfit/synthetic vào bảng chính.
+- **Kết quả:** learning curve, KL chính, macro-F1/balanced accuracy, confusion matrix, số tham số, thời gian/GPU,
+  cùng ID đánh giá; KL theo mức đồng thuận/số phiếu/lớp và tỷ lệ thiếu. Giữ `expert_consensus` khi tính F1.
+- **Độ bất định:** nếu đủ nguồn lực, chạy 3 seed cho cả năm; bootstrap theo **bệnh nhân** cho CI của chênh lệch KL
+  từ dự đoán trên cùng test, không bootstrap từng đoạn như các quan sát độc lập.
+- **Báo cáo:** phân loại mẫu EEG, không khẳng định chẩn đoán bệnh; Other không đồng nghĩa hoàn toàn bình thường.
+  Tách kết quả nhóm tự chạy với leaderboard/điểm từ bài báo, tách single model và ensemble.
+
+Tệp bàn giao sau khi chạy: `train_folds.csv` + `split_manifest.json`, `split_audit.csv`, hình phân phối,
+`signal_quality.csv` + scope, hình train minh họa, và mỗi run có config/history/predictions/checkpoint/metric.
+Không có số liệu thật nào được điền trước trong notebook này.
+
+## 13. Nguồn đối chiếu
+
+- [Repository nhóm](https://github.com/kmt74/harmful-brain-activity-classification).
+- [HMS data](https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/data) và
+  [HMS evaluation](https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/overview/evaluation).
+- [scikit-learn StratifiedGroupKFold](https://scikit-learn.org/stable/modules/generated/sklearn.model_selection.StratifiedGroupKFold.html):
+  cố giữ tỷ lệ lớp trong điều kiện group độc lập, không bảo đảm phân phối giống hệt nhau.
+- [PyTorch KLDivLoss](https://docs.pytorch.org/docs/stable/generated/torch.nn.KLDivLoss.html):
+  input log-probability, target probability, `batchmean` cho KL trung bình theo batch.
+- [timm model families](https://huggingface.co/docs/timm/models): tra kiến trúc/API, không phải bằng chứng điểm HMS.
+- Ba báo cáo Word và notebook TV3 do nhóm cung cấp ngày 30/11/2026; nhận xét ở mục 1 là đối chiếu nội dung,
+  không xác nhận mọi trích dẫn/điểm số/weights trong khảo sát mô hình đã tái lập.
+''')
+
+notebook = {"cells":cells,"metadata":{"kernelspec":{"display_name":"Python 3","language":"python","name":"python3"},
+             "language_info":{"name":"python","version":"3.11"}},"nbformat":4,"nbformat_minor":5}
+for i, cell in enumerate(cells):
+    cell["id"] = f"shared-{i:03d}"
+out = ROOT/"notebooks"/"00_shared_hms_pipeline.ipynb"
+out.write_text(json.dumps(notebook,ensure_ascii=False,indent=1)+"\n",encoding="utf-8")
+print(out)
