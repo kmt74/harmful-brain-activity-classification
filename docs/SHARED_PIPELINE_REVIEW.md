@@ -33,13 +33,19 @@ CBraMod, MORGOTH và các mô hình 1D/fusion cần EEG thô, montage/patch/adap
 
 ## Cách chia dữ liệu khách quan
 
-Giữ quy ước đang có của repo: 5 fold theo bệnh nhân; fold 0 test, fold 1 validation, folds 2–4 train. Tạo bằng StratifiedGroupKFold với seed 42 sau khi sắp `label_id`; xấp xỉ 60/20/20 theo đoạn, số bệnh nhân có thể khác tỷ lệ này. Không thể bảo đảm tuyệt đối cùng phân phối vì group phải độc lập. Không chia ngẫu nhiên từng đoạn hoặc chỉ theo EEG ID.
+Theo cập nhật của nhóm ngày 30/11/2026, test chỉ giữ khoảng 10%. Giao thức v2 dùng 10 fold theo bệnh nhân; fold 0 test, fold 1 validation, folds 2–9 train. Tạo bằng StratifiedGroupKFold với seed 42 sau khi sắp `label_id`; mục tiêu 80% train / 10% validation / 10% test. Số đoạn thực tế có thể lệch nhẹ vì giữ nguyên bệnh nhân. Không thể bảo đảm tuyệt đối cùng phân phối vì group phải độc lập. Không chia ngẫu nhiên từng đoạn hoặc chỉ theo EEG ID. Chưa chia dữ liệu thật; chờ nhóm tải xong và yêu cầu thực hiện.
 
 Notebook kiểm tra patient/EEG/spectrogram ID không vượt fold, mọi lớp có trong ba phần, phân bố consensus, phân bố phiếu trung bình theo đoạn, tổng khối lượng phiếu, số bệnh nhân mỗi lớp, số phiếu/độ đồng thuận và số đoạn mỗi bệnh nhân. Chênh lệch phân phối trên 5 điểm phần trăm được cảnh báo để mô tả, không tự tìm seed theo điểm test.
 
-Một người tạo split rồi chia sẻ nguyên `train_folds.csv` và `split_manifest.json` có phiên bản cùng SHA-256. Các thành viên nạp bản đó và pin checksum, không tự tạo lại. Nếu đã có split chính thức, nhập bằng `EXISTING_FOLDS`. Kiểm tra checksum liên kết mapping, metadata, cấu hình và phiên bản sklearn. Không phải sao chép file Parquet thành nhiều tập vật lý.
+Một người tạo split rồi chia sẻ nguyên `train_folds.csv` và `split_manifest.json` có phiên bản cùng SHA-256. Các thành viên nạp bản đó và pin checksum, không tự tạo lại. `CREATE_SPLIT=False` mặc định để chờ yêu cầu chia dữ liệu. Split v2 dùng thư mục mới, không chấp nhận manifest 5 fold cũ. Nếu đã có split chính thức 10 fold, nhập bằng `EXISTING_FOLDS`. Kiểm tra checksum liên kết mapping, metadata, cấu hình và phiên bản sklearn. Không phải sao chép file Parquet thành nhiều tập vật lý.
 
-Nhãn test có sẵn trong `train.csv` nên khóa test là quy ước thực nghiệm, không phải quyền truy cập bảo mật. Chỉ xem phân phối metadata phục vụ kiểm kê, không xem điểm model/test signal để thiết kế kiến trúc. Sau khi khóa cả năm phương pháp bằng validation, khởi tạo mới và fit folds 1–4 với số epoch đã chọn; đánh giá fold 0 một đợt cho cả bảng, không tuning lại theo test.
+Nhãn test có sẵn trong `train.csv` nên khóa test là quy ước thực nghiệm, không phải quyền truy cập bảo mật. Chỉ xem phân phối metadata phục vụ kiểm kê, không xem điểm model/test signal để thiết kế kiến trúc. Sau khi khóa cả năm phương pháp bằng validation, khởi tạo mới và fit folds 1–9 (90%) với số epoch đã chọn; đánh giá fold 0 một đợt cho cả bảng, không tuning lại theo test.
+
+## Đánh giá bắt buộc ở cuối mỗi notebook
+
+Mỗi thành viên giữ cell cuối có tag `final-evaluation`. Nó xuất KL, accuracy, macro-F1, balanced accuracy, số mẫu/bệnh nhân, cấu hình model/seed/hash, precision/recall/F1/support từng lớp, confusion matrix đếm và chuẩn hóa, learning curve. Kết quả development/validation và final/test được tách rõ. Không tự mở test lần nữa khi tổng hợp: đọc lại dự đoán đã xuất từ đợt test được mở khóa.
+
+Đầu ra chung là `results_summary.csv` và mỗi run có `evaluation/summary.csv`, `per_class.csv`, `confusion_matrix.csv`, `confusion_matrix_normalized.csv`, `confusion_matrix.png`, `learning_curve.png`, `metrics.json`. Predictions theo `label_id` và config vẫn đi kèm run. Nối summary của năm người chỉ khi cùng split hash, metadata hash và protocol version. Chưa train thì lưu `evaluation_status.json` với `status=not_run`, không điền điểm giả.
 
 Không oversample trước chia tập. Không tự lọc mẫu ít phiếu hay lỗi riêng từng model. Kiểm tra theo ID không phát hiện bản sao tín hiệu đã đổi tên; khi ghép nhiều nguồn cần xác minh nội dung và bệnh nhân gốc. Pretrained từ EEG lâm sàng cần kiểm tra trùng nguồn/bệnh nhân riêng.
 

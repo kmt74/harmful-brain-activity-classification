@@ -24,6 +24,7 @@ def main():
     subprocess.run([sys.executable,str(root/"scripts/build_shared_notebook.py")],check=True)
     notebook=nbformat.read(root/"notebooks/00_shared_hms_pipeline.ipynb",as_version=4)
     nbformat.validate(notebook)
+    assert "final-evaluation" in notebook.cells[-1].metadata.get("tags",[])
     config=next(c for c in notebook.cells if "configuration" in c.metadata.get("tags",[]))
     config.source=config.source.replace("DEMO_MODE = False","DEMO_MODE = True")
     kernel_root=out/"jupyter"
@@ -40,9 +41,10 @@ def main():
     assert not errors
     outputs=out/"runs/hms_shared_outputs"
     for filename in ("split_audit.csv","signal_quality_status.json","metrics_prior_val.json",
-                     "split_distributions.png","train_spectrogram_example.png"):
+                     "split_distributions.png","train_spectrogram_example.png","evaluation_status.json"):
         assert (outputs/filename).is_file(),filename
     assert not list(outputs.rglob("predictions_test.csv"))
+    assert json.loads((outputs/"evaluation_status.json").read_text())["status"]=="not_run"
     print(json.dumps({"status":"PASS","cells":len(notebook.cells),"executed_code_cells":sum(c.cell_type=="code" for c in notebook.cells),
                       "data":"synthetic only","model_training":False,"test_evaluation":False},indent=2))
 

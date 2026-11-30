@@ -18,6 +18,7 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 from sklearn.model_selection import StratifiedGroupKFold
+from sklearn.metrics import precision_recall_fscore_support
 
 from .constants import CLASS_NAMES, VOTE_COLUMNS
 from .targets import normalized_votes, consensus_indices
@@ -25,8 +26,9 @@ from .spectrogram_dataset import SpectrogramDataset, make_dataloader, make_raw_t
 from .evaluation import classification_metrics
 
 PROTOCOL = {
-    "version": "hms-shared-v1", "seed": 42, "folds": 5,
-    "test_fold": 0, "val_fold": 1, "train_folds": [2, 3, 4],
+    "version": "hms-shared-v2-test10", "seed": 42, "folds": 10,
+    "test_fold": 0, "val_fold": 1, "train_folds": list(range(2, 10)),
+    "target_fractions": {"train": 0.8, "val": 0.1, "test": 0.1},
     "class_order": list(VOTE_COLUMNS), "input_shape": [4, 100, 300],
     "preprocess": "time-grid-odd-2s;600s;LL,RL,LP,RP;log1p;q995;window-channel-zscore;invalid=0",
     "loss": "KL(q||softmax(logits));batchmean;no-class-or-vote-weight",
@@ -86,17 +88,18 @@ def validate_shared_metadata(frame):
     if (votes != np.floor(votes)).any():
         raise ValueError("Votes must be integer counts")
     consensus_indices(frame.expert_consensus)
-    if frame.patient_id.nunique() < 5:
-        raise ValueError("Need at least five patients")
+    if frame.patient_id.nunique() < PROTOCOL["folds"]:
+        raise ValueError("Need at least ten patients")
 
 
 def assert_split_integrity(frame):
-    if not frame.fold.isin(range(5)).all() or set(frame.fold) != set(range(5)):
-        raise ValueError("Expected all five folds 0..4")
+    if not frame.fold.isin(range(PROTOCOL["folds"])).all() or set(frame.fold) != set(range(PROTOCOL["folds"])):
+        raise ValueError("Expected all ten folds 0..9; the old five-fold split is incompatible")
     for col in ("patient_id", "eeg_id", "spectrogram_id"):
         if frame.groupby(col).fold.nunique().gt(1).any():
             raise ValueError(f"Leakage across folds: {col}")
-    for role, folds in (("train", [2, 3, 4]), ("val", [1]), ("test", [0])):
+    for role, folds in (("train", PROTOCOL["train_folds"]), ("val", [PROTOCOL["val_fold"]]),
+                        ("test", [PROTOCOL["test_fold"]])):
         y = consensus_indices(frame.loc[frame.fold.isin(folds), "expert_consensus"])
         if set(y) != set(range(6)):
             raise ValueError(f"{role} lacks consensus classes; review group feasibility before any training")
@@ -136,7 +139,7 @@ def freeze_or_load_split(frame, directory, *, create=False, expected_sha256=None
             mapping = pd.read_csv(existing_folds)[["label_id", "fold"]]
         else:
             fold = np.full(len(frame), -1, dtype=int)
-            sgkf = StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=42)
+            sgkf = StratifiedGroupKFold(n_splits=PROTOCOL["folds"], shuffle=True, random_state=PROTOCOL["seed"])
             for k, (_, idx) in enumerate(sgkf.split(frame, consensus_indices(frame.expert_consensus), frame.patient_id)):
                 fold[idx] = k
             mapping = frame[["label_id"]].assign(fold=fold)
@@ -265,7 +268,8 @@ def loss_smoke_test():
 def create_loaders(frame, spec_dir, *, stage="development", batch_size=16, seed=42):
     if stage not in {"development", "final"}:
         raise ValueError("Unknown training stage")
-    train = frame[frame.fold.isin([2,3,4] if stage=="development" else [1,2,3,4])].copy()
+    fit_folds = PROTOCOL["train_folds"] if stage=="development" else list(range(1, PROTOCOL["folds"]))
+    train = frame[frame.fold.isin(fit_folds)].copy()
     train_ds = SpectrogramDataset(train, spec_dir)
     train_loader = make_dataloader(train_ds, batch_size=batch_size, shuffle=True, num_workers=0, seed=seed)
     val_loader = None
@@ -370,7 +374,7 @@ def evaluate_test_once(model, frame, spec_dir, run_dir, *, unlock=False):
     run_dir = Path(run_dir)
     config = json.loads((run_dir/"config.json").read_text(encoding="utf-8"))
     if config["stage"] != "final":
-        raise ValueError("Test requires a fresh final fit on folds 1..4")
+        raise ValueError("Test requires a fresh final fit on folds 1..9")
     validate_shared_metadata(frame)
     assert_split_integrity(frame)
     if metadata_hash(frame) != config["metadata_sha256"] or fold_mapping_hash(frame) != config["split_sha256"]:
@@ -387,6 +391,85 @@ def evaluate_test_once(model, frame, spec_dir, run_dir, *, unlock=False):
     return metrics
 
 
+def export_run_evaluation(frame, run_dir):
+    """Export comparable metrics/figures from saved predictions, without reopening a test loader."""
+    import matplotlib.pyplot as plt
+
+    run_dir = Path(run_dir)
+    config = json.loads((run_dir / "config.json").read_text(encoding="utf-8"))
+    assert_split_integrity(frame)
+    if config["metadata_sha256"] != metadata_hash(frame) or config["split_sha256"] != fold_mapping_hash(frame):
+        raise ValueError("Report data differ from the run manifest")
+    if config["protocol"] != PROTOCOL:
+        raise ValueError("Report protocol differs from the run")
+    if config["stage"] == "development":
+        split, fold = "val", PROTOCOL["val_fold"]
+    elif config["stage"] == "final":
+        if not (run_dir / "test_access.json").is_file():
+            raise PermissionError("Test report requires an already completed, unlocked test evaluation")
+        split, fold = "test", PROTOCOL["test_fold"]
+    else:
+        raise ValueError("Unknown run stage")
+    reference = frame[frame.fold.eq(fold)]
+    predictions = pd.read_csv(run_dir / f"predictions_{split}.csv")
+    metrics = evaluate_predictions(reference, predictions)
+    aligned = reference[["label_id"]].merge(predictions, on="label_id", validate="one_to_one")
+    y = consensus_indices(reference.expert_consensus)
+    yhat = aligned[list(VOTE_COLUMNS)].to_numpy().argmax(axis=1)
+    precision, recall, f1, support = precision_recall_fscore_support(
+        y, yhat, labels=np.arange(6), zero_division=0)
+    summary = {
+        "run_id": run_dir.name, "model": config["model_name"], "seed": config["seed"],
+        "stage": config["stage"], "split": split, "split_sha256": config["split_sha256"],
+        "metadata_sha256": config["metadata_sha256"], "protocol_version": config["protocol"]["version"],
+        "rows": len(reference), "patients": int(reference.patient_id.nunique()),
+        "mean_kl": metrics["mean_kl"], "accuracy": float((y==yhat).mean()),
+        "macro_f1": metrics["macro_f1"],
+        "balanced_accuracy": metrics["balanced_accuracy_present_classes"],
+        "parameters": config["parameters"], "best_epoch": config["best_epoch"],
+        "training_seconds": config["elapsed_seconds"], "device": config["device"],
+    }
+    out = run_dir / "evaluation"
+    out.mkdir(exist_ok=True)
+    pd.DataFrame([summary]).to_csv(out / "summary.csv", index=False)
+    pd.DataFrame({"class": CLASS_NAMES, "precision": precision, "recall": recall,
+                  "f1": f1, "support": support}).to_csv(out / "per_class.csv", index=False)
+    matrix = np.asarray(metrics["confusion_matrix"])
+    pd.DataFrame(matrix,index=CLASS_NAMES,columns=CLASS_NAMES).to_csv(out / "confusion_matrix.csv")
+    normalized = np.divide(matrix,matrix.sum(axis=1,keepdims=True),
+                           out=np.zeros_like(matrix,dtype=float),where=matrix.sum(axis=1,keepdims=True)>0)
+    pd.DataFrame(normalized,index=CLASS_NAMES,columns=CLASS_NAMES).to_csv(out / "confusion_matrix_normalized.csv")
+    fig, axes = plt.subplots(1,2,figsize=(12,5),constrained_layout=True)
+    for ax, values, title in zip(axes,(matrix,normalized),("Counts","Row-normalized")):
+        im=ax.imshow(values,cmap="Blues",vmin=0)
+        ax.set_xticks(range(6),CLASS_NAMES,rotation=45,ha="right")
+        ax.set_yticks(range(6),CLASS_NAMES)
+        ax.set_xlabel("Predicted consensus class")
+        ax.set_ylabel("Expert consensus class")
+        ax.set_title(title)
+        for i in range(6):
+            for j in range(6):
+                ax.text(j,i,f"{values[i,j]:.2f}" if values.dtype.kind=="f" else str(values[i,j]),
+                        ha="center",va="center",color="white" if values[i,j]>values.max()/2 else "black")
+        fig.colorbar(im,ax=ax,shrink=.75)
+    fig.suptitle(f"{config['model_name']} — {split}")
+    fig.savefig(out / "confusion_matrix.png",dpi=150)
+    plt.close(fig)
+    history = pd.read_csv(run_dir / "history.csv")
+    fig, ax = plt.subplots(figsize=(7,4),constrained_layout=True)
+    for col in ("train_kl","val_kl"):
+        if col in history:
+            ax.plot(history.epoch,history[col],marker="o",label=col)
+    ax.set(xlabel="Epoch",ylabel="Mean KL",title=f"{config['model_name']} — {config['stage']}")
+    ax.set_xticks(history.epoch.to_numpy())
+    ax.ticklabel_format(axis="y",style="plain",useOffset=False)
+    ax.legend()
+    fig.savefig(out / "learning_curve.png",dpi=150)
+    plt.close(fig)
+    (out / "metrics.json").write_text(json.dumps(metrics,indent=2),encoding="utf-8")
+    return summary
+
+
 def make_demo_data(root):
     """Small synthetic fixture for software checks only; never a result of HMS experiments."""
     root = Path(root)
@@ -396,19 +479,19 @@ def make_demo_data(root):
     times = np.arange(1,640,2)
     cols = [f"{region}_{freq:.2f}" for region in ("LL","RL","LP","RP") for freq in np.linspace(.59,19.92,100)]
     rows = []
-    for patient in range(90):
+    for patient in range(30):
         spec_id = patient+1000
         arr = rng.lognormal(size=(320,400)).astype("float32")
         arr[50,:] = np.nan
         spec = pd.DataFrame(arr,columns=cols)
         spec.insert(0,"time",times)
         spec.to_parquet(spec_dir/f"{spec_id}.parquet",index=False)
-        for segment, offset in enumerate((0.,40.)):
-            c = patient % 6
+        for segment, offset in enumerate((0.,8.,16.,24.,32.,40.)):
+            c = segment
             votes = [0]*6
             votes[c] = 6
             votes[(c+1)%6] += 2
-            row = {"label_id": patient*2+segment, "patient_id": patient, "eeg_id": patient+2000,
+            row = {"label_id": patient*6+segment, "patient_id": patient, "eeg_id": patient+2000,
                    "spectrogram_id": spec_id, "spectrogram_label_offset_seconds": offset,
                    "eeg_label_offset_seconds": float(segment),
                    "expert_consensus": ("Seizure","LPD","GPD","LRDA","GRDA","Other")[c]}

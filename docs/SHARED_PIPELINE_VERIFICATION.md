@@ -2,6 +2,17 @@
 
 Ngày kiểm tra 30/11/2026. Môi trường cục bộ Windows, Python 3.12.7, torch 2.15.0 CPU.
 
+## Cập nhật giao thức v2 giữ 10 phần trăm test
+
+- Chuyển sang 10 fold theo bệnh nhân: folds 2–9 train, fold 1 validation, fold 0 test, mục tiêu 80/10/10.
+- `python -m pytest -q`: **20 passed**, gồm kiểm tra tỷ lệ 80/10/10 trên fixture đều, rò rỉ ID và export đánh giá cho validation/test.
+- `python scripts/check_shared_notebook.py --output runs/shared_notebook_qa_v2`: **PASS**, 27 cell, 14 code cell chạy hết.
+- Fixture tổng hợp có 180 đoạn của 30 bệnh nhân, mỗi bệnh nhân đủ sáu lớp để kiểm tra giao thức 10 fold trên dữ liệu nhỏ. Không có giá trị đo lường khả năng phân loại HMS.
+- Cell cuối luôn có tag `final-evaluation`, xuất status `not_run` khi chưa train. Export sau train có summary, per-class metrics, confusion matrix CSV/PNG và learning curve; test chỉ báo từ dự đoán đã được mở khóa trước đó.
+- Không chia dữ liệu thật. `CREATE_SPLIT=False` mặc định; thư mục split v2 và manifest khác bản v1, không ghi đè bản cũ.
+
+Phần dưới lưu bằng chứng lần chuẩn bị v1 trước khi nhóm đổi tỷ lệ test.
+
 ## Đã kiểm tra
 
 - `python -m pytest -q`: **20 passed**. Bao gồm test scaffold gốc, preprocessing của nhánh TV3 và các test giao thức mới.

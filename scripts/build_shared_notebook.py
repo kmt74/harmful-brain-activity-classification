@@ -94,7 +94,7 @@ md('''
 4. Bốn người còn lại và mọi lần chạy chính thức đặt `CREATE_SPLIT=False`, trỏ `SPLIT_DIR` vào bản được giao,
    điền `EXPECTED_SPLIT_SHA256`. Thiếu/sai ID, checksum, metadata hoặc giao thức thì dừng.
 5. Chạy các cell audit/loader/loss; triển khai `build_model` theo mục 10. Bật `RUN_TRAIN` khi sẵn sàng.
-6. Test chỉ dùng sau khi khóa cả bảng. Fit mới trên folds 1–4, số epoch lấy từ lần development đã chốt;
+6. Test chỉ dùng sau khi khóa cả bảng. Fit mới trên folds 1–9 (90% dữ liệu), số epoch lấy từ lần development đã chốt;
    không early stopping trên test. Không dùng test Kaggle thiếu nhãn để tính điểm nội bộ.
 
 Thư viện: Python 3.10+, numpy, pandas, pyarrow, scikit-learn, matplotlib, torch.
@@ -108,8 +108,8 @@ import os
 
 DEMO_MODE = False
 DATA_ROOT = None  # ví dụ Path(r"D:/HMS") hoặc /kaggle/input/...; None = tìm HMS trên Kaggle
-CREATE_SPLIT = True  # chỉ người điều phối; các thành viên khác phải đổi False
-SPLIT_DIR = Path("/kaggle/working/hms_shared_split" if Path("/kaggle").exists() else "runs/hms_shared_split")
+CREATE_SPLIT = False  # chờ nhóm yêu cầu chia; khi đó chỉ người điều phối bật True
+SPLIT_DIR = Path("/kaggle/working/hms_shared_split_v2" if Path("/kaggle").exists() else "runs/hms_shared_split_v2")
 EXPECTED_SPLIT_SHA256 = None  # bắt buộc khi CREATE_SPLIT=False
 EXISTING_FOLDS = None  # Path tới fold chính thức nếu nhóm đã chốt trước đó
 OUT_DIR = Path("/kaggle/working/hms_shared_outputs" if Path("/kaggle").exists() else "runs/hms_shared_outputs")
@@ -143,15 +143,18 @@ for name in ("constants", "targets", "evaluation", "spectrogram_dataset"):
 md('''
 ## 5. Chia theo bệnh nhân và khóa danh sách ID
 
-Giữ cách chia 5 fold của repo: `StratifiedGroupKFold(5,shuffle=True,random_state=42)`.
-Fold 0 test; fold 1 validation; fold 2–4 train. Tỷ lệ **xấp xỉ** 20/20/60 theo số đoạn,
-không cam kết đúng tỷ lệ số bệnh nhân. Sắp theo `label_id` trước khi tạo; chỉ dùng bản ID đã khóa sau đó,
+Theo yêu cầu cập nhật, dùng 10 fold: `StratifiedGroupKFold(10,shuffle=True,random_state=42)`.
+Fold 0 test; fold 1 validation; fold 2–9 train. Tỷ lệ mục tiêu **80% train / 10% validation / 10% test**.
+Test giữ khoảng 10%, không phải 20% như bản cũ; 90% còn lại dành cho phát triển mô hình.
+Vì giữ nguyên từng bệnh nhân, tỷ lệ số đoạn/bệnh nhân có thể lệch nhẹ; phải báo số thực tế sau khi có dữ liệu.
+Sắp theo `label_id` trước khi tạo; chỉ dùng bản ID đã khóa sau đó,
 không tái tạo ở các máy khác vì phiên bản thư viện/thứ tự dữ liệu có thể khác.
 
 Stratification cố gắng giữ phân bố consensus, không bảo đảm mọi phân bố giống hệt nhau.
 Audit bổ sung cả phân bố nhãn mềm, số bệnh nhân mỗi lớp, số đoạn/bệnh nhân, số phiếu và độ đồng thuận.
 Nếu bệnh nhân rất mất cân đối, độc lập bệnh nhân được ưu tiên hơn tỷ lệ đẹp.
-Mọi lớp phải xuất hiện trong train/val/test; nếu bất khả thi, phải sửa giao thức công khai trước khi train.
+Mọi lớp phải xuất hiện trong train/val/test; nếu thiếu lớp, code dừng để kiểm tra tính khả thi trước khi train.
+Chưa chia dữ liệu thật trong đợt sửa notebook này. Split v2 dùng thư mục mới và không nhận manifest 5 fold cũ.
 Chênh lệch lớp >5 điểm phần trăm là cảnh báo mô tả, không phải lý do dò seed theo điểm test.
 
 Không chia ngẫu nhiên từng hàng, từng cửa sổ, theo `eeg_id` đơn lẻ hoặc theo class rồi ghép lại.
@@ -289,7 +292,7 @@ print(loss_smoke_test())
 md('''
 ## 9. Prior baseline không học từ tín hiệu
 
-Dự đoán trung bình soft target của **train folds 2–4** cho mọi mẫu validation. Đây là mốc tối thiểu;
+Dự đoán trung bình soft target của **train folds 2–9** cho mọi mẫu validation. Đây là mốc tối thiểu;
 không dùng phân bố toàn dữ liệu hoặc phân bố validation để fit prior.
 KL chính theo từng đoạn; bổ sung macro-F1/confusion matrix theo consensus. Không diễn giải là chẩn đoán sáu bệnh.
 ''')
@@ -343,13 +346,13 @@ md('''
 ## 11. Fit cuối và test nội bộ
 
 Sau khi cả năm đã chốt kiến trúc/cấu hình bằng validation, bật `RUN_FINAL`, đặt `FINAL_EPOCHS`
-bằng số epoch đã khóa. Hàm khởi tạo model mới và fit **folds 1–4**; không dùng checkpoint development tiếp tục train.
+bằng số epoch đã khóa. Hàm khởi tạo model mới và fit **folds 1–9 (90%)**; không dùng checkpoint development tiếp tục train.
 Sau đó `UNLOCK_TEST=True` mới đọc test vào loader. Dùng test đúng một đợt báo cáo cho cả năm mô hình đã chốt;
 không chọn mô hình rồi chạy lại hyperparameter dựa trên test. Model lựa chọn chính được xác định bằng validation.
 Test có thể báo bảng cả năm; nếu bảng test đổi thứ tự hạng, vẫn báo trung thực và không tuning lại.
 Khóa bằng code là quy ước làm việc, không phải cơ chế bảo mật vì cả nhóm giữ metadata có nhãn.
 
-Tham số/thống kê toàn tập nếu được bổ sung về sau phải fit lại trên folds 1–4 trong giai đoạn final.
+Tham số/thống kê toàn tập nếu được bổ sung về sau phải fit lại trên folds 1–9 trong giai đoạn final.
 Chuẩn hóa từng mẫu hiện tại không có tham số toàn tập để fit lại.
 ''')
 code('''
@@ -401,6 +404,53 @@ Không có số liệu thật nào được điền trước trong notebook này
 - Ba báo cáo Word và notebook TV3 do nhóm cung cấp ngày 30/11/2026; nhận xét ở mục 1 là đối chiếu nội dung,
   không xác nhận mọi trích dẫn/điểm số/weights trong khảo sát mô hình đã tái lập.
 ''')
+
+md('''
+## 14. Đánh giá cuối notebook và tệp bàn giao để tổng hợp
+
+**Giữ nguyên phần cuối này trong notebook của cả năm thành viên.** Development báo validation từ checkpoint
+tốt nhất; final báo test từ dự đoán đã xuất sau khi mở khóa. Phần này đọc lại dự đoán, không tự mở test loader
+hoặc chạy test thêm lần nữa. Không so số validation của model này với số test của model khác.
+
+Mỗi run xuất thư mục `evaluation/` gồm:
+
+- `summary.csv`: model, seed, split, SHA-256, số mẫu/bệnh nhân, KL, accuracy, macro-F1,
+  balanced accuracy, số tham số, epoch, thời gian train và thiết bị.
+- `per_class.csv`: precision/recall/F1/support của đủ sáu lớp.
+- `confusion_matrix.csv`, `confusion_matrix_normalized.csv` và hình `confusion_matrix.png`.
+- `learning_curve.png`, `metrics.json`; predictions có `label_id` nằm tại thư mục run.
+
+Cell cuối ghép các summary đã có thành `results_summary.csv`. Khi tổng hợp năm notebook, nối các file này,
+chỉ đối chiếu cùng split, metadata hash và protocol version; giữ riêng seed và development/final.
+`evaluation_status.json` ghi `not_run` nếu chưa có model để đánh giá; không tạo điểm giả từ prior hoặc dữ liệu demo.
+''')
+code('''
+completed_reports = []
+if RUN_TRAIN:
+    completed_reports.append(export_run_evaluation(frame, development_dir))
+if RUN_FINAL and UNLOCK_TEST:
+    completed_reports.append(export_run_evaluation(frame, final_dir))
+
+status = {"status": "completed" if completed_reports else "not_run",
+          "model": MODEL_NAME, "seed": SEED,
+          "protocol_version": PROTOCOL["version"], "split_sha256": split_manifest["fold_sha256"],
+          "reports": len(completed_reports), "synthetic": DEMO_MODE}
+(OUT_DIR / "evaluation_status.json").write_text(json.dumps(status,indent=2),encoding="utf-8")
+if completed_reports:
+    results_summary = pd.DataFrame(completed_reports)
+    results_summary.to_csv(OUT_DIR / "results_summary.csv",index=False)
+    display(results_summary)
+    for report in completed_reports:
+        evaluation_dir = OUT_DIR / report["run_id"] / "evaluation"
+        display(pd.read_csv(evaluation_dir / "per_class.csv"))
+        from IPython.display import Image, display
+        display(Image(filename=str(evaluation_dir / "confusion_matrix.png")))
+        display(Image(filename=str(evaluation_dir / "learning_curve.png")))
+    print("Bàn giao results_summary.csv, các thư mục evaluation/, config và predictions của từng run")
+else:
+    print("CHƯA CÓ ĐÁNH GIÁ MODEL: chưa chạy development hoặc test vẫn khóa; chưa có điểm để tổng hợp")
+display(status)
+''', "final-evaluation")
 
 notebook = {"cells":cells,"metadata":{"kernelspec":{"display_name":"Python 3","language":"python","name":"python3"},
              "language_info":{"name":"python","version":"3.11"}},"nbformat":4,"nbformat_minor":5}

@@ -2,7 +2,10 @@
 
 > **Giao thức hiện hành 30/11/2026:** [00_shared_hms_pipeline.ipynb](../notebooks/00_shared_hms_pipeline.ipynb)
 > và [SHARED_PIPELINE_REVIEW.md](SHARED_PIPELINE_REVIEW.md) quy định bảng năm backbone, KL batchmean chung,
-> fold 2–4 train / fold 1 validation / fold 0 test và manifest bắt buộc. Bảng mới chỉ khác model;
+> **80% train / 10% validation / 10% test**, dùng fold 2–9 train / fold 1 validation / fold 0 test trong 10 fold,
+> manifest v2 bắt buộc. Tỷ lệ số đoạn có thể lệch nhẹ để giữ độc lập bệnh nhân. Chờ yêu cầu của nhóm mới chia dữ liệu thật.
+> Mỗi notebook có cell đánh giá cuối và xuất summary/metric từng lớp/confusion matrix/learning curve cùng schema.
+> Các quy ước 5 fold/60–20–20 và script baseline bên dưới là lịch sử, không dùng để tạo split chính thức mới. Bảng mới chỉ khác model;
 > baseline EEG thô và thí nghiệm nhãn cứng trong phần dưới là đối chứng lịch sử/mở rộng.
 > Soft CE và KL có cùng gradient khi giữ nguyên target/reduction/trọng số, nên không chia thành hai giải pháp chính.
 

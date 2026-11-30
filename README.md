@@ -6,6 +6,10 @@ mỗi người chỉ triển khai `build_model()`. Xem [đối chiếu báo cáo
 và [tổng hợp các nhánh](docs/BRANCH_INTEGRATION.md). Các mục baseline/phân công ban đầu bên dưới là bối cảnh lịch sử,
 không thay cho giao thức mới. Chưa có kết quả chạy HMS thật trong bản chuẩn bị này.
 
+**Split v2:** 80% train / 10% validation / 10% test theo bệnh nhân (tỷ lệ thực tế có thể lệch nhẹ).
+Chờ nhóm yêu cầu mới chia dữ liệu thật; `CREATE_SPLIT=False` mặc định.
+Cell cuối notebook đánh giá và xuất `results_summary.csv`, metric từng lớp, confusion matrix và learning curve để ghép kết quả cả năm người.
+
 Bài tập lớn môn **Khoa học thần kinh** dựa trên cuộc thi [HMS – Harmful Brain Activity Classification](https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/overview). Mục tiêu là dự đoán phân bố xác suất của sáu mẫu EEG: **SZ, LPD, GPD, LRDA, GRDA, Other**. Đây là phân loại **mẫu tín hiệu EEG**, không phải phân loại sáu bệnh.
 
 ## Câu hỏi nghiên cứu

@@ -22,6 +22,11 @@ def test_patient_split_reuse_and_freeze(demo, tmp_path):
     frame, manifest = s.freeze_or_load_split(metadata, tmp_path, create=True)
     assert len(frame)==len(metadata)
     assert set(frame.split)=={"train","val","test"}
+    fractions=frame.split.value_counts(normalize=True)
+    assert fractions["test"]==pytest.approx(.1)
+    assert fractions["val"]==pytest.approx(.1)
+    assert fractions["train"]==pytest.approx(.8)
+    assert set(frame.fold)==set(range(10))
     for group in ("patient_id","eeg_id","spectrogram_id"):
         assert frame.groupby(group).fold.nunique().eq(1).all()
     again, _ = s.freeze_or_load_split(metadata.sample(frac=1,random_state=1), tmp_path,
@@ -62,7 +67,7 @@ def test_import_existing_split_and_reject_leak(demo,tmp_path):
     assert manifest["source"]=="imported"
     assert imported.fold.tolist()==good.fold.tolist()
     mapping=good[["label_id","fold"]].copy()
-    mapping.loc[0,"fold"]=(mapping.loc[0,"fold"]+1)%5
+    mapping.loc[0,"fold"]=(mapping.loc[0,"fold"]+1)%10
     mapping.to_csv(tmp_path/"bad.csv",index=False)
     with pytest.raises(ValueError,match="Leakage"):
         s.freeze_or_load_split(metadata,tmp_path/"bad",create=True,existing_folds=tmp_path/"bad.csv")
@@ -96,6 +101,10 @@ def test_train_and_final_test_boundary(demo,tmp_path,monkeypatch):
     model,config=s.train_common(factory,frame,root/"train_spectrograms",tmp_path/"dev",manifest,model_name="test_linear")
     assert config["best_epoch"]==1
     assert not (tmp_path/"dev"/"predictions_test.csv").exists()
+    report=s.export_run_evaluation(frame,tmp_path/"dev")
+    assert report["split"]=="val" and report["protocol_version"]=="hms-shared-v2-test10"
+    per_class=pd.read_csv(tmp_path/"dev/evaluation/per_class.csv")
+    assert len(per_class)==6 and per_class.support.sum()==int(frame.fold.eq(1).sum())
     with pytest.raises(PermissionError):
         s.evaluate_test_once(None,None,None,None)
     with pytest.raises(ValueError,match="fresh final fit"):
@@ -113,6 +122,11 @@ def test_train_and_final_test_boundary(demo,tmp_path,monkeypatch):
                             model_name="test_linear",stage="final",final_epochs=1)
     stats=s.evaluate_test_once(final,frame,root/"train_spectrograms",tmp_path/"final",unlock=True)
     assert stats["rows"]==int(frame.fold.eq(0).sum())
+    report=s.export_run_evaluation(frame,tmp_path/"final")
+    assert report["split"]=="test" and report["rows"]==stats["rows"]
+    for name in ("summary.csv","per_class.csv","confusion_matrix.csv","confusion_matrix_normalized.csv",
+                 "confusion_matrix.png","learning_curve.png","metrics.json"):
+        assert (tmp_path/"final/evaluation"/name).is_file()
     with pytest.raises(FileExistsError):
         s.evaluate_test_once(final,frame,root/"train_spectrograms",tmp_path/"final",unlock=True)
     with pytest.raises(ValueError,match="manifest"):
