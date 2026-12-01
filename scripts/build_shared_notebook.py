@@ -509,5 +509,5 @@ notebook = {"cells":cells,"metadata":{"kernelspec":{"display_name":"Python 3","l
 for i, cell in enumerate(cells):
     cell["id"] = f"shared-{i:03d}"
 out = ROOT/"notebooks"/"00_shared_hms_pipeline.ipynb"
-out.write_text(json.dumps(notebook,ensure_ascii=False,indent=1)+"\n",encoding="utf-8")
+out.write_text(json.dumps(notebook,ensure_ascii=False,indent=1)+"\n",encoding="utf-8",newline="\n")
 print(out)

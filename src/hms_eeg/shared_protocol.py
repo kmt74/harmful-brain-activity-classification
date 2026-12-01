@@ -6,10 +6,16 @@ from __future__ import annotations
 
 import hashlib
 import base64
+import contextlib
+import copy
+from datetime import datetime, timezone
 import importlib.metadata
 import json
+import platform
 import random
+import sys
 import time
+import traceback
 import warnings
 import zlib
 from pathlib import Path
@@ -367,10 +373,161 @@ def evaluate_predictions(reference, predictions):
                                   consensus_indices(reference.expert_consensus))
 
 
+def atomic_json(path, value):
+    path = Path(path)
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(json.dumps(value, indent=2, ensure_ascii=False), encoding="utf-8")
+    temporary.replace(path)
+
+
+def atomic_torch_save(value, path):
+    path = Path(path)
+    temporary = path.with_name(path.name + ".tmp")
+    torch.save(value, temporary)
+    temporary.replace(path)
+
+
+def record_run_event(run_dir, event, **details):
+    row = {"time_utc": datetime.now(timezone.utc).isoformat(), "event": event, **details}
+    with (Path(run_dir)/"events.jsonl").open("a", encoding="utf-8") as stream:
+        stream.write(json.dumps(row, ensure_ascii=False) + "\n")
+        stream.flush()
+
+
+def write_artifact_manifest(run_dir):
+    """Content hashes cover weights, logs and reports; refresh after every completed export."""
+    run_dir = Path(run_dir)
+    files = {p.relative_to(run_dir).as_posix(): {"sha256": file_sha256(p), "bytes": p.stat().st_size}
+             for p in sorted(run_dir.rglob("*")) if p.is_file()
+             and p.name != "artifact_manifest.json" and not p.name.endswith(".tmp")}
+    atomic_json(run_dir/"artifact_manifest.json", {"schema": 1, "files": files})
+    return files
+
+
+def verify_artifact(run_dir, filename):
+    run_dir = Path(run_dir)
+    if (run_dir/"artifact_manifest.json").is_file():
+        files = json.loads((run_dir/"artifact_manifest.json").read_text(encoding="utf-8"))["files"]
+        if filename not in files or file_sha256(run_dir/filename) != files[filename]["sha256"]:
+            raise ValueError(f"Artifact checksum mismatch: {filename}")
+
+
+def load_trained_model(model_factory, run_dir, *, checkpoint="best.pt", device="cpu"):
+    """Load inference weights without optimizer updates or accessing the test split."""
+    if checkpoint not in {"best.pt", "final.pt"}:
+        raise ValueError("Choose best.pt for development or final.pt for the final fit")
+    run_dir = Path(run_dir)
+    verify_artifact(run_dir, "config.json")
+    verify_artifact(run_dir, checkpoint)
+    config = json.loads((run_dir/"config.json").read_text(encoding="utf-8"))
+    if config["protocol"] != PROTOCOL:
+        raise ValueError("Saved preprocessing/class order/protocol differs from this notebook")
+    if (checkpoint == "best.pt") != (config["stage"] == "development"):
+        raise ValueError("Checkpoint does not match the run stage")
+    model = model_factory().to(device)
+    if (hashlib.sha256(str(model).encode()).hexdigest() != config["model_signature"]
+            or sum(p.numel() for p in model.parameters()) != config["parameters"]):
+        raise ValueError("Saved model architecture differs from the requested model")
+    model.load_state_dict(torch.load(run_dir/checkpoint, map_location=device, weights_only=True), strict=True)
+    return model.eval(), config
+
+
+def verify_validation_reload(model_factory, frame, spec_dir, run_dir, *, device="cpu", num_workers=0):
+    """Recreate a fresh model and check all validation predictions against saved best outputs."""
+    run_dir = Path(run_dir)
+    model, config = load_trained_model(model_factory, run_dir, device=device)
+    if metadata_hash(frame) != config["metadata_sha256"] or fold_mapping_hash(frame) != config["split_sha256"]:
+        raise ValueError("Reload data differ from the saved manifest")
+    verify_artifact(run_dir, "predictions_val.csv")
+    val = frame[frame.fold.eq(PROTOCOL["val_fold"])].copy()
+    loader = make_dataloader(SpectrogramDataset(val, spec_dir), batch_size=PROTOCOL["batch_size"], num_workers=num_workers)
+    fresh = predict(model, loader, torch.device(device))
+    evaluate_predictions(val, fresh)
+    saved = pd.read_csv(run_dir/"predictions_val.csv")
+    evaluate_predictions(val, saved)
+    joined = fresh.merge(saved, on="label_id", validate="one_to_one", suffixes=("_reload", "_saved"))
+    actual = joined[[c+"_reload" for c in VOTE_COLUMNS]].to_numpy()
+    expected = joined[[c+"_saved" for c in VOTE_COLUMNS]].to_numpy()
+    difference = float(np.abs(actual-expected).max())
+    if not np.allclose(actual, expected, atol=1e-5, rtol=1e-5):
+        raise ValueError(f"Reloaded predictions differ from saved best weights: max error {difference}")
+    result = {"status": "PASS", "checkpoint": "best.pt", "rows": len(fresh),
+              "max_abs_probability_error": difference, "atol": 1e-5, "rtol": 1e-5,
+              "checkpoint_sha256": file_sha256(run_dir/"best.pt"), "device": str(device),
+              "test_accessed": False}
+    atomic_json(run_dir/"reload_verification.json", result)
+    record_run_event(run_dir, "weights_reload_verified", **result)
+    write_artifact_manifest(run_dir)
+    return model, config, result
+
+
+class _TeeRunLog:
+    def __init__(self, original, log):
+        self.original, self.log = original, log
+
+    def write(self, message):
+        self.original.write(message)
+        self.log.write(message)
+        self.log.flush()
+        return len(message)
+
+    def flush(self):
+        self.original.flush()
+        self.log.flush()
+
+
 def train_common(model_factory, frame, spec_dir, run_dir, manifest, *, model_name,
                  seed=42, stage="development", final_epochs=None, resume=False, num_workers=0,
                  progress_every=0):
-    """Fresh model each run; common optimizer/batch/objective; no test loader here."""
+    """Persist stdout/stderr, lifecycle/errors and checkpoints; keep test outside training."""
+    run_dir = Path(run_dir)
+    occupied = run_dir.exists() and any(run_dir.iterdir())
+    if occupied and not resume:
+        raise FileExistsError("Use a new run directory; preserve previous results")
+    if occupied:
+        if not (run_dir/"last.pt").is_file():
+            raise FileNotFoundError("No resumable last.pt in this run; restore its checkpoint or choose a new run name")
+        status_file = run_dir/"run_status.json"
+        unclean = status_file.is_file() and json.loads(status_file.read_text(encoding="utf-8")).get("status") == "running"
+        # A forcibly stopped session can commit last.pt before its separate hash manifest.
+        # The atomic checkpoint and its embedded configuration remain authoritative in that case.
+        if not unclean:
+            verify_artifact(run_dir, "last.pt")
+    else:
+        unclean = False
+    run_dir.mkdir(parents=True, exist_ok=True)
+    session_start = time.perf_counter()
+    try:
+        with (run_dir/"run.log").open("a", encoding="utf-8", buffering=1) as log:
+            with contextlib.redirect_stdout(_TeeRunLog(sys.stdout, log)), contextlib.redirect_stderr(_TeeRunLog(sys.stderr, log)):
+                record_run_event(run_dir, "session_start", resume=bool(occupied), model=model_name, stage=stage, seed=seed)
+                if unclean:
+                    record_run_event(run_dir, "unclean_session_recovery", reason="Atomic last.pt supersedes a possibly stale manifest")
+                atomic_json(run_dir/"run_status.json", {"status": "running", "resume": bool(occupied)})
+                print(f"Run: {run_dir.name}; stage={stage}; seed={seed}; resume={bool(occupied)}", flush=True)
+                try:
+                    model, config = _train_common_impl(model_factory, frame, spec_dir, run_dir, manifest,
+                        model_name=model_name, seed=seed, stage=stage, final_epochs=final_epochs,
+                        occupied=occupied, num_workers=num_workers, progress_every=progress_every)
+                except BaseException as error:
+                    traceback.print_exc()
+                    state = "interrupted" if isinstance(error, (KeyboardInterrupt, SystemExit)) else "failed"
+                    atomic_json(run_dir/"run_status.json", {"status": state, "error_type": type(error).__name__,
+                        "message": str(error), "checkpoint_available": (run_dir/"last.pt").is_file()})
+                    record_run_event(run_dir, "session_error", status=state, error_type=type(error).__name__,
+                                     message=str(error), session_seconds=time.perf_counter()-session_start)
+                    raise
+                atomic_json(run_dir/"run_status.json", {"status": "completed", "last_epoch": config["last_epoch"],
+                    "best_epoch": config["best_epoch"], "elapsed_seconds": config["elapsed_seconds"]})
+                record_run_event(run_dir, "session_complete", best_epoch=config["best_epoch"],
+                                 last_epoch=config["last_epoch"], session_seconds=time.perf_counter()-session_start)
+    finally:
+        write_artifact_manifest(run_dir)
+    return model, config
+
+
+def _train_common_impl(model_factory, frame, spec_dir, run_dir, manifest, *, model_name,
+                       seed, stage, final_epochs, occupied, num_workers, progress_every):
     validate_shared_metadata(frame)
     assert_split_integrity(frame)
     if metadata_hash(frame) != manifest["metadata_sha256"] or fold_mapping_hash(frame) != manifest["fold_sha256"]:
@@ -381,10 +538,6 @@ def train_common(model_factory, frame, spec_dir, run_dir, manifest, *, model_nam
         raise ValueError("Final epoch count must be fixed from validation first")
     seed_everything(seed)
     run_dir = Path(run_dir)
-    occupied = run_dir.exists() and any(run_dir.iterdir())
-    if occupied and not resume:
-        raise FileExistsError("Use a new run directory; preserve previous results")
-    run_dir.mkdir(parents=True, exist_ok=True)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model = model_factory().to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=PROTOCOL["lr"], weight_decay=PROTOCOL["weight_decay"])
@@ -394,7 +547,16 @@ def train_common(model_factory, frame, spec_dir, run_dir, manifest, *, model_nam
               "parameters": sum(p.numel() for p in model.parameters()), "device": str(device),
               "model_signature": hashlib.sha256(str(model).encode()).hexdigest(),
               "num_workers": num_workers,
-              "versions": {p: importlib.metadata.version(p) for p in ("numpy","pandas","scikit-learn","torch","pyarrow")}}
+              "runtime": {"python": platform.python_version(), "platform": platform.platform(),
+                          "gpu": torch.cuda.get_device_name(0) if device.type == "cuda" else None,
+                          "gpu_count": torch.cuda.device_count() if device.type == "cuda" else 0,
+                          "cuda": torch.version.cuda, "cudnn": torch.backends.cudnn.version(),
+                          "cudnn_deterministic": torch.backends.cudnn.deterministic,
+                          "cudnn_benchmark": torch.backends.cudnn.benchmark,
+                          "precision": "float32", "deterministic_algorithms": torch.are_deterministic_algorithms_enabled()},
+              "versions": {p: importlib.metadata.version(p) for p in ("numpy","pandas","scikit-learn","torch","pyarrow","matplotlib","scipy")}}
+    print(json.dumps(config, indent=2), flush=True)
+    best_weights, best_predictions, best_metrics = None, None, None
     history, best, bad, best_epoch = [], float("inf"), 0, None
     first_epoch, elapsed_before = 1, 0.
     target_epochs = int(final_epochs) if stage=="final" else PROTOCOL["epochs"]
@@ -410,6 +572,18 @@ def train_common(model_factory, frame, spec_dir, run_dir, manifest, *, model_nam
         model.load_state_dict(saved["model"])
         optimizer.load_state_dict(saved["optimizer"])
         history, best, bad, best_epoch = saved["history"], saved["best"], saved["bad"], saved["best_epoch"]
+        # The atomic epoch checkpoint is authoritative if a later epoch failed during export.
+        if saved.get("best_model") is not None:
+            best_weights, best_predictions, best_metrics = saved["best_model"], saved["best_predictions"], saved["best_metrics"]
+            atomic_torch_save(best_weights, run_dir/"best.pt")
+            pd.DataFrame(best_predictions).to_csv(run_dir/"predictions_val.csv", index=False)
+            atomic_json(run_dir/"metrics_val.json", best_metrics)
+        elif stage == "development":  # compatibility with notebooks released before full logging
+            best_weights = torch.load(run_dir/"best.pt", map_location="cpu", weights_only=True)
+            best_predictions = pd.read_csv(run_dir/"predictions_val.csv").to_dict(orient="list")
+            best_metrics = json.loads((run_dir/"metrics_val.json").read_text(encoding="utf-8"))
+        pd.DataFrame(history).to_csv(run_dir/"history.csv", index=False)
+        atomic_json(run_dir/"config.json", saved["config"])
         first_epoch, elapsed_before = saved["epoch"]+1, saved["config"]["elapsed_seconds"]
         train_loader.generator.set_state(saved["loader_rng"])
         torch.set_rng_state(saved["torch_rng"])
@@ -417,16 +591,22 @@ def train_common(model_factory, frame, spec_dir, run_dir, manifest, *, model_nam
         ns = saved["numpy_rng"]
         np.random.set_state((ns[0], ns[1].numpy().astype(np.uint32), ns[2], ns[3], ns[4]))
         if torch.cuda.is_available() and saved["cuda_rng"]:
-            torch.cuda.set_rng_state_all(saved["cuda_rng"])
+            for device_index, state in enumerate(saved["cuda_rng"][:torch.cuda.device_count()]):
+                torch.cuda.set_rng_state(state, device=device_index)
         if saved["finished"]:
             selected = "best.pt" if stage=="development" else "final.pt"
             model.load_state_dict(torch.load(run_dir/selected,map_location=device,weights_only=True))
             print(f"Run already completed; loaded {selected}",flush=True)
             return model, saved["config"]
         print(f"Resuming after epoch {saved['epoch']}; interrupted epochs are repeated",flush=True)
+        record_run_event(run_dir, "resume", completed_epoch=saved["epoch"], next_epoch=first_epoch)
     (run_dir/"config.json").write_text(json.dumps(config, indent=2), encoding="utf-8")
     start = time.perf_counter()
     for epoch in range(first_epoch, target_epochs + 1):
+        epoch_start = time.perf_counter()
+        if device.type == "cuda":
+            torch.cuda.reset_peak_memory_stats()
+        record_run_event(run_dir, "epoch_start", epoch=epoch, target_epochs=target_epochs)
         model.train()
         total, count = 0., 0
         for step, batch in enumerate(train_loader, 1):
@@ -434,24 +614,38 @@ def train_common(model_factory, frame, spec_dir, run_dir, manifest, *, model_nam
             logits = model(batch["inputs"].to(device))
             loss = kl_loss(logits, batch["target_probs"].to(device))
             loss.backward()
-            torch.nn.utils.clip_grad_norm_(model.parameters(), 5.)
+            gradient_norm = torch.nn.utils.clip_grad_norm_(model.parameters(), 5., error_if_nonfinite=True)
             optimizer.step()
-            total += float(loss.detach()) * len(logits)
+            batch_kl = float(loss.detach())
+            total += batch_kl * len(logits)
             count += len(logits)
+            record_run_event(run_dir, "batch", epoch=epoch, step=step, batches=len(train_loader),
+                examples=count, batch_kl=batch_kl, running_train_kl=total/count,
+                lr=optimizer.param_groups[0]["lr"], gradient_norm=float(gradient_norm.detach()),
+                epoch_seconds=time.perf_counter()-epoch_start)
             if progress_every and (step % progress_every == 0 or step == len(train_loader)):
                 print(f"Epoch {epoch}/{target_epochs} batch {step}/{len(train_loader)} train_KL={total/count:.6f}",flush=True)
-        row = {"epoch": epoch, "train_kl": total/count}
+        row = {"epoch": epoch, "train_kl": total/count, "train_rows": count,
+               "lr": optimizer.param_groups[0]["lr"]}
+        validation_start = time.perf_counter()
         if stage == "development":
             predictions = predict(model, val_loader, device)
             metrics = evaluate_predictions(frame[frame.fold.eq(1)], predictions)
             row["val_kl"] = metrics["mean_kl"]
+            row.update(val_macro_f1=metrics["macro_f1"], val_balanced_accuracy=metrics["balanced_accuracy_present_classes"],
+                       val_accuracy=float(np.trace(metrics["confusion_matrix"])/len(predictions)), val_rows=len(predictions))
             if row["val_kl"] < best:
                 best, bad, best_epoch = row["val_kl"], 0, epoch
-                torch.save(model.state_dict(), run_dir/"best.pt")
+                best_weights = copy.deepcopy({k: v.detach().cpu() for k, v in model.state_dict().items()})
+                best_predictions, best_metrics = predictions.to_dict(orient="list"), metrics
+                atomic_torch_save(best_weights, run_dir/"best.pt")
                 predictions.to_csv(run_dir/"predictions_val.csv", index=False)
                 (run_dir/"metrics_val.json").write_text(json.dumps(metrics,indent=2),encoding="utf-8")
             else:
                 bad += 1
+        row.update(epoch_seconds=time.perf_counter()-epoch_start,
+                   validation_seconds=time.perf_counter()-validation_start if stage=="development" else 0.,
+                   peak_gpu_memory_mb=torch.cuda.max_memory_allocated()/1024**2 if device.type=="cuda" else 0.)
         history.append(row)
         pd.DataFrame(history).to_csv(run_dir/"history.csv", index=False)
         stopped = stage=="development" and bad >= PROTOCOL["patience"]
@@ -460,17 +654,19 @@ def train_common(model_factory, frame, spec_dir, run_dir, manifest, *, model_nam
             best_epoch = int(final_epochs)
             torch.save(model.state_dict(),run_dir/"final.pt")
         config.update(best_epoch=best_epoch,elapsed_seconds=elapsed_before+time.perf_counter()-start,
-                      last_epoch=epoch,completed=finished)
+                      last_epoch=epoch,completed=finished,
+                      stop_reason="early_stopping" if stopped else ("epoch_budget" if finished else None))
         (run_dir/"config.json").write_text(json.dumps(config,indent=2),encoding="utf-8")
         ns = np.random.get_state()
         saved = {"model":model.state_dict(),"optimizer":optimizer.state_dict(),"config":config,
+            "best_model":best_weights,"best_predictions":best_predictions,"best_metrics":best_metrics,
             "epoch":epoch,"target_epochs":target_epochs,"history":history,"best":best,"bad":bad,
             "best_epoch":best_epoch,"finished":finished,"loader_rng":train_loader.generator.get_state(),
             "torch_rng":torch.get_rng_state(),"python_rng":random.getstate(),
             "numpy_rng":(ns[0],torch.from_numpy(ns[1].astype(np.int64)),ns[2],ns[3],ns[4]),
             "cuda_rng":torch.cuda.get_rng_state_all() if torch.cuda.is_available() else []}
-        torch.save(saved,run_dir/"last.pt.tmp")
-        (run_dir/"last.pt.tmp").replace(run_dir/"last.pt")
+        atomic_torch_save(saved,run_dir/"last.pt")
+        record_run_event(run_dir, "epoch_complete", **row, best_epoch=best_epoch, early_stopping=stopped)
         print(row,flush=True)
         if stopped:
             break
@@ -505,6 +701,7 @@ def evaluate_test_once(model, frame, spec_dir, run_dir, *, unlock=False):
     metrics = evaluate_predictions(test, preds)
     preds.to_csv(run_dir/"predictions_test.csv", index=False)
     (run_dir/"metrics_test.json").write_text(json.dumps(metrics,indent=2),encoding="utf-8")
+    write_artifact_manifest(run_dir)
     return metrics
 
 
@@ -584,6 +781,7 @@ def export_run_evaluation(frame, run_dir):
     fig.savefig(out / "learning_curve.png",dpi=150)
     plt.close(fig)
     (out / "metrics.json").write_text(json.dumps(metrics,indent=2),encoding="utf-8")
+    write_artifact_manifest(run_dir)
     return summary
 
 

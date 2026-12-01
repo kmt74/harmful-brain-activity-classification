@@ -1,5 +1,16 @@
 # Kiểm chứng notebook chung
 
+## Hoàn thiện log và nạp trọng số — 01/12/2026
+
+- Bộ kiểm thử vẫn **25 passed**, bổ sung đối chiếu toàn bộ dự đoán validation sau khi nạp `best.pt`, bắt checksum trọng số bị hỏng, bảo toàn kết quả resume và phục hồi export bị ghi dở từ `last.pt`.
+- Kiểm tra tình huống phiên bị dừng cưỡng bức để lại status `running`/manifest cũ: checkpoint atomic được khôi phục, không train thêm khi run đã xong. Ghi nhận sự kiện khôi phục và lỗi trong `events.jsonl`/`run.log`.
+- Notebook kiểm tra HMS thật: `runs/tien_logs_v2_real_smoke`, **PASS 28 cell**, không train hoặc đọc test.
+- Notebook train tổng hợp: `runs/tien_logs_final_synthetic_train`, **PASS 28 cell**; từng batch có log loss/lr/gradient norm; đầy đủ history, trạng thái, trọng số, config và báo cáo. Model mới từ `best.pt` cho dự đoán khớp CSV validation trong sai số FP32 được ghi ở `reload_verification.json`.
+- Giải nén ZIP do notebook tạo, đối chiếu SHA-256 của mọi file với `bundle_manifest.json` và checksum ZIP; chạy `reload_weights.py` từ bộ giải nén trên tensor đã chuẩn hóa, xác nhận dự đoán hữu hạn/tổng xác suất bằng 1. Không cần import repo để nạp model xuất ra.
+- Notebook chỉ nạp/đánh giá lại: `runs/tien_logs_final_synthetic_reload`, **PASS 28 cell**, sao chép run cũ và xác nhận `last.pt`/history không đổi, không train thêm hoặc đọc test.
+- Notebook resume từ output cũ: `runs/tien_logs_final_synthetic_resume`, **PASS 28 cell**; run hoàn tất được nhận diện đúng, không tăng epoch hoặc thay `last.pt`/history. Trường hợp ngắt giữa train đã được kiểm tra riêng trong pytest với hai epoch và đối chiếu trọng số/predictions.
+- Kiểm tra CPU; chưa kiểm tra CUDA hoặc train đầy đủ HMS trên GPU. Các output tổng hợp bị bỏ qua bởi Git, không đưa vào bảng kết quả môn học. Split, preprocessing, loss và ngân sách train chính thức giữ nguyên.
+
 ## Notebook Small CNN của Tiến — 01/12/2026
 
 - `python -m pytest -q`: **25 passed**. Kiểm tra forward/backward, lưu/nạp model và resume sau khi bị ngắt: trọng số, history và validation predictions khớp chính xác với chạy liền mạch trên CPU. Từ chối resume khác seed, chạy lại run hoàn tất không train thêm.
