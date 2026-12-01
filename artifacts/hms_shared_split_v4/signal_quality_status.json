@@ -1,0 +1,19 @@
+{
+  "scope": "full",
+  "checked_rows": 106800,
+  "total_rows": 106800,
+  "structural_errors": 0,
+  "metadata_sha256": "27760de7da7a84faf3fd7e858ca8beb318952e4e9998c464ad8073a2fdc2d566",
+  "fold_sha256": "e5ab44e0c0a932da6853a6705fd2a3c726588f9f173ad8465ad6f20152c081e1",
+  "protocol_version": "hms-shared-v4-patient-coverage-test10",
+  "per_window_audit_sha256": "2a57933067c5153d166f6f02bef542a6b7f2d96d54142d0bb67e30a7c9ee0cab",
+  "elapsed_seconds": 11.64,
+  "test_evaluated": false,
+  "audit_mode": "reused_frozen_window_results_reaggregated_for_v4",
+  "source_audit_sha256": "b514a38aad3edd916b89bd7f6f403b51ce01bc68c443c8abab989b2f1287489c",
+  "source_certificate_sha256": "05d59e523180559f629a359ca1b341d357e52d84f01c1acde399f289f8813ce9",
+  "source_protocol_version": "hms-shared-v3-balanced-test10",
+  "source_audit_elapsed_seconds": 650.83,
+  "preprocess_unchanged": true,
+  "referenced_files_not_newer_than_source_audit": true
+}

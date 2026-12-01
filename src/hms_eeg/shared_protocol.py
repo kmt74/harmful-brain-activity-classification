@@ -32,10 +32,12 @@ from .constants import CLASS_NAMES, VOTE_COLUMNS
 from .targets import normalized_votes, consensus_indices
 from .spectrogram_dataset import SpectrogramDataset, make_dataloader, make_raw_tensor, normalize_spectrogram
 from .evaluation import classification_metrics
+from .split_design import SPLIT_DESIGN, constrained_patient_folds, validate_holdout_design, patient_coverage_audit
 
 PROTOCOL = {
-    "version": "hms-shared-v3-balanced-test10", "seed": 42, "folds": 10,
-    "split_algorithm": "SGKF-no-shuffle+patient-metadata-local-balance-v1",
+    "version": "hms-shared-v4-patient-coverage-test10", "seed": 42, "folds": 10,
+    "split_algorithm": "MILP-patient-holdouts-v1;train-SGKF8",
+    "split_constraints": SPLIT_DESIGN,
     "test_fold": 0, "val_fold": 1, "train_folds": list(range(2, 10)),
     "target_fractions": {"train": 0.8, "val": 0.1, "test": 0.1},
     "class_order": list(VOTE_COLUMNS), "input_shape": [4, 100, 300],
@@ -115,50 +117,8 @@ def assert_split_integrity(frame):
 
 
 def balanced_patient_folds(frame):
-    """Stratify hard and soft labels without seeing signals or model performance.
-
-    Fixed initialization and fixed seed/iteration budget; there is no test-score search.
-    The loss balances row counts, each consensus class, soft-target mass and patient counts
-    across all ten folds symmetrically, before assigning their train/val/test roles.
-    """
-    n_folds = PROTOCOL["folds"]
-    y = consensus_indices(frame.expert_consensus)
-    row_folds = np.full(len(frame), -1, dtype=int)
-    for k, (_, ix) in enumerate(StratifiedGroupKFold(n_splits=n_folds, shuffle=False).split(frame, y, frame.patient_id)):
-        row_folds[ix] = k
-    patients, group_idx = np.unique(frame.patient_id.to_numpy(), return_inverse=True)
-    n_groups = len(patients)
-    group_fold = np.zeros(n_groups, dtype=int)
-    group_fold[group_idx] = row_folds
-    # [rows, six hard counts, six soft probability sums, patients]
-    features = np.zeros((n_groups, 14), dtype=float)
-    np.add.at(features[:, 0], group_idx, 1)
-    np.add.at(features[:, 1:7], group_idx, np.eye(6)[y])
-    np.add.at(features[:, 7:13], group_idx, normalized_votes(frame))
-    features[:, 13] = 1
-    targets = features.sum(axis=0) / n_folds
-    weights = np.array([64.] + [1.]*12 + [.2])
-    scaled = features / np.maximum(targets, 1e-12) * np.sqrt(weights)
-    goal = np.sqrt(weights)
-    sums = np.zeros((n_folds, 14), dtype=float)
-    np.add.at(sums, group_fold, scaled)
-    rng = np.random.default_rng(PROTOCOL["seed"])
-    for step in range(min(100000, 80*n_groups)):
-        a, b = rng.integers(0, n_groups, size=2)
-        fa, fb = group_fold[a], group_fold[b]
-        if fa == fb:
-            continue
-        # Alternate moving one intact patient and exchanging two intact patients.
-        delta = scaled[a] - (scaled[b] if step % 2 else 0)
-        old_a, old_b = sums[fa]-goal, sums[fb]-goal
-        new_a, new_b = old_a-delta, old_b+delta
-        if np.dot(new_a,new_a)+np.dot(new_b,new_b) < np.dot(old_a,old_a)+np.dot(old_b,old_b)-1e-12:
-            sums[fa] -= delta
-            sums[fb] += delta
-            group_fold[a] = fb
-            if step % 2:
-                group_fold[b] = fa
-    return group_fold[group_idx]
+    """Create the v4 metadata-only constrained split; consumers load its frozen mapping."""
+    return constrained_patient_folds(frame, seed=PROTOCOL["seed"], design=PROTOCOL["split_constraints"])
 
 
 def freeze_or_load_split(frame, directory, *, create=False, expected_sha256=None, existing_folds=None):
@@ -197,6 +157,7 @@ def freeze_or_load_split(frame, directory, *, create=False, expected_sha256=None
             mapping = frame[["label_id"]].assign(fold=balanced_patient_folds(frame))
         joined = _join_split(frame, mapping)
         assert_split_integrity(joined)
+        validate_holdout_design(joined, design=PROTOCOL["split_constraints"])
         directory.mkdir(parents=True, exist_ok=True)
         mapping.sort_values("label_id").to_csv(csv_path, index=False, lineterminator="\n")
         manifest = {
@@ -204,11 +165,13 @@ def freeze_or_load_split(frame, directory, *, create=False, expected_sha256=None
             "protocol": PROTOCOL, "protocol_sha256": json_hash(PROTOCOL),
             "source": "imported" if existing_folds is not None else PROTOCOL["split_algorithm"],
             "sklearn_version": importlib.metadata.version("scikit-learn"),
+            "scipy_version": importlib.metadata.version("scipy"),
             "rows": len(frame), "patients": int(frame.patient_id.nunique()),
         }
         manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     joined = _join_split(frame, mapping)
     assert_split_integrity(joined)
+    validate_holdout_design(joined, design=PROTOCOL["split_constraints"])
     joined["split"] = np.where(joined.fold.eq(0), "test", np.where(joined.fold.eq(1), "val", "train"))
     return joined, manifest
 

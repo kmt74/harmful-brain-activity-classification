@@ -1,0 +1,63 @@
+{
+  "metadata_sha256": "27760de7da7a84faf3fd7e858ca8beb318952e4e9998c464ad8073a2fdc2d566",
+  "fold_sha256": "e5ab44e0c0a932da6853a6705fd2a3c726588f9f173ad8465ad6f20152c081e1",
+  "protocol": {
+    "version": "hms-shared-v4-patient-coverage-test10",
+    "seed": 42,
+    "folds": 10,
+    "split_algorithm": "MILP-patient-holdouts-v1;train-SGKF8",
+    "split_constraints": {
+      "holdout_fraction": 0.1,
+      "class_mass_relative_tolerance": 0.05,
+      "class_patient_relative_tolerance": 0.2,
+      "max_patient_class_share": 0.35,
+      "solver_time_limit_seconds": 60
+    },
+    "test_fold": 0,
+    "val_fold": 1,
+    "train_folds": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+    ],
+    "target_fractions": {
+      "train": 0.8,
+      "val": 0.1,
+      "test": 0.1
+    },
+    "class_order": [
+      "seizure_vote",
+      "lpd_vote",
+      "gpd_vote",
+      "lrda_vote",
+      "grda_vote",
+      "other_vote"
+    ],
+    "input_shape": [
+      4,
+      100,
+      300
+    ],
+    "preprocess": "time-grid-odd-2s;600s;LL,RL,LP,RP;log1p;q995;window-channel-zscore;invalid=0",
+    "loss": "KL(q||softmax(logits));batchmean;no-class-or-vote-weight",
+    "augmentation": "none",
+    "optimizer": "AdamW",
+    "lr": 0.0003,
+    "weight_decay": 0.01,
+    "batch_size": 16,
+    "epochs": 15,
+    "patience": 4,
+    "pretrained": false
+  },
+  "protocol_sha256": "ebac82fd82f63c22e4cf9c424fc911738d2d0a6c3c44fdc603afe2a15d52cfc7",
+  "source": "MILP-patient-holdouts-v1;train-SGKF8",
+  "sklearn_version": "1.5.2",
+  "scipy_version": "1.17.1",
+  "rows": 106800,
+  "patients": 1950
+}

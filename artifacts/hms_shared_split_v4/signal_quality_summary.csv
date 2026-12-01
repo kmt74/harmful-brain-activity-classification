@@ -1,0 +1,4 @@
+split,rows,structural_errors,invalid_fraction_mean,invalid_fraction_max,windows_with_empty_channel,windows_with_constant_channel
+test,10680,0,0.018903245942571784,0.9666666666666668,0,0
+train,85440,0,0.018388264669163542,0.9866666666666668,0,0
+val,10680,0,0.01677122347066167,0.9133333333333332,0,0
