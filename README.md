@@ -1,16 +1,20 @@
 # Phân loại các mẫu hoạt động điện não bất thường từ EEG
 
+**Việc làm tiếp:** xem [kế hoạch v4](docs/NEXT_STEPS_V4.md). Giữ ZIP lần chạy v3; v4 phải train mới.
+Để nộp Kaggle, dùng [notebook inference của Tiến](notebooks/02_tien_kaggle_inference.ipynb), hỗ trợ trọng số v3/v4 đã train xong.
+Bản notebook v3 để đọc/resume run cũ nằm trong [archive](notebooks/archive/README.md).
+
 **Tiến — Small CNN (01/12/2026):** [notebook Kaggle đã triển khai](notebooks/01_tien_small_cnn.ipynb),
 [hướng dẫn chạy và lấy kết quả](docs/TIEN_KAGGLE_RUNBOOK.md). Đã có model, checkpoint/resume và đánh giá cuối; bật GPU, Add Input HMS rồi Run All. Chưa có kết quả train đầy đủ HMS.
 Log được ghi ra file theo từng batch/epoch; ZIP kèm trọng số, checksum và script nạp lại. Notebook kiểm tra lại toàn bộ dự đoán validation sau khi nạp `best.pt`; có chế độ chỉ đánh giá lại qua `RELOAD_RUN_DIR`.
 
-**Cập nhật 30/11/2026:** dùng [notebook chung cho năm backbone](notebooks/00_shared_hms_pipeline.ipynb).
+**Cập nhật 01/12/2026 — split v4:** dùng [notebook chung cho năm backbone](notebooks/00_shared_hms_pipeline.ipynb).
 Notebook tự chứa code chia/khóa split, audit, preprocessing spectrogram, KL loss và train loop;
 mỗi người chỉ triển khai `build_model()`. Xem [đối chiếu báo cáo, phân công và việc còn thiếu](docs/SHARED_PIPELINE_REVIEW.md)
 và [tổng hợp các nhánh](docs/BRANCH_INTEGRATION.md). Các mục baseline/phân công ban đầu bên dưới là bối cảnh lịch sử,
 không thay cho giao thức mới. Đã chuẩn bị/audit dữ liệu HMS thật, chưa train năm backbone hoặc đánh giá model trên test.
 
-**Split v3 đã khóa:** train 85.405 mẫu, validation 10.677, test 10.718 (10,036%), từ 106.800 mẫu/1.950 bệnh nhân.
+**Split v4 đã khóa:** train 85.440 mẫu, validation 10.680, test 10.680 (10%), từ 106.800 mẫu/1.950 bệnh nhân.
 Notebook nhúng sẵn mapping/checksum; giữ `CREATE_SPLIT=False`. Làm theo [join competition và Add Input](docs/KAGGLE_SETUP.md).
 Cell cuối notebook đánh giá và xuất `results_summary.csv`, metric từng lớp, confusion matrix và learning curve để ghép kết quả cả năm người.
 

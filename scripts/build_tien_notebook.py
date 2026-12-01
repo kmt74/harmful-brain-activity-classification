@@ -20,10 +20,11 @@ def put(cell, value):
 model_source = (ROOT/"src/hms_eeg/small_cnn.py").read_text(encoding="utf-8")
 reload_source = (ROOT/"scripts/reload_tien_weights.py").read_text(encoding="utf-8")
 book["cells"][0]["source"] = textwrap.dedent('''
-# Tiến — Small CNN trên spectrogram HMS
+# Tiến — Small CNN trên spectrogram HMS — split v4
 
 Notebook chạy độc lập trên Kaggle, không cần clone repo hoặc viết thêm model.
-Đã có Small CNN 3 khối, split chung v3 nhúng sẵn, preprocessing/KL/train loop và phần đánh giá cuối.
+**V4: phải train mới; giữ output v3 với notebook archive v3, không resume trọng số v3 trên split này.**
+Đã có Small CNN 3 khối, split chung v4 nhúng sẵn, preprocessing/KL/train loop và phần đánh giá cuối.
 Input `(B,4,100,300)` → Conv 16/32/64 + GroupNorm + ReLU + MaxPool → global average pooling → Linear → 6 logits.
 Khởi tạo từ đầu, không pretrained, không resize hoặc softmax trong backbone.
 
@@ -41,7 +42,7 @@ Mỗi epoch lưu `last.pt` để resume; nếu bị ngắt giữa epoch, epoch �
 Giữ output của phiên cũ, Add Input output đó trong phiên mới rồi đặt `RESTORE_RUN_DIR` đúng thư mục có `last.pt`.
 Không giảm epoch/tăng seed/chọn cấu hình bằng test. Final fit chỉ chạy sau khi nhóm chốt cấu hình.
 
-**Dữ liệu:** audit ngày 30/11/2026 trên 106.800 mẫu, split train 85.405 / val 10.677 / test 10.718,
+**Dữ liệu:** audit ngày 01/12/2026 trên 106.800 mẫu, split train 85.440 / val 10.680 / test 10.680,
 không giao nhau theo bệnh nhân. Mọi điểm model sẽ được tạo bởi lần chạy của bạn, chưa điền sẵn kết quả HMS.
 ''').strip().splitlines(True)
 
@@ -68,16 +69,16 @@ for cell in book["cells"]:
             "5. Small CNN đã triển khai, `RUN_TRAIN=True`. Giữ nguyên cấu hình mặc định cho lần chạy chính thức đầu tiên."))
     elif "configuration" in cell.get("metadata",{}).get("tags",[]):
         text = text.replace("RUN_TRAIN = False", "RUN_TRAIN = True")
-        text = text.replace('OUT_DIR = Path("/kaggle/working/hms_shared_outputs" if Path("/kaggle").exists() else "runs/hms_shared_outputs")',
-            'OUT_DIR = Path("/kaggle/working/tien_small_cnn" if Path("/kaggle").exists() else "runs/tien_small_cnn")')
+        text = text.replace('OUT_DIR = Path("/kaggle/working/hms_shared_outputs_v4" if Path("/kaggle").exists() else "runs/hms_shared_outputs_v4")',
+            'OUT_DIR = Path("/kaggle/working/tien_small_cnn_v4" if Path("/kaggle").exists() else "runs/tien_small_cnn_v4")')
         text = text.replace('MODEL_NAME = "small_cnn"  # đổi theo người phụ trách','MODEL_NAME = "small_cnn"  # model của Tiến')
         put(cell, text + '''
 
 REQUIRE_GPU = True
 RESUME_TRAINING = True
-RESTORE_RUN_DIR = None  # Path("/kaggle/input/<previous-output>/.../small_cnn_seed42_v1_development")
+RESTORE_RUN_DIR = None  # Path("/kaggle/input/<previous-output>/.../small_cnn_seed42_v4_development")
 RELOAD_RUN_DIR = None  # RUN_TRAIN=False + Path tới run có best.pt để chỉ nạp/kiểm tra lại, không train
-RUN_TAG = "v1"
+RUN_TAG = "v4"
 NUM_WORKERS = min(2, os.cpu_count() or 1) if os.name != "nt" else 0
 PROGRESS_EVERY = 200
 ''')
@@ -143,6 +144,9 @@ def restore_development_run(source, require_last=True):
     saved_config = json.loads((source/"config.json").read_text(encoding="utf-8"))
     if saved_config["seed"] != SEED or saved_config["model_name"] != MODEL_NAME or saved_config["stage"] != "development":
         raise ValueError("Run nguồn khác seed/model/stage; giữ đúng cấu hình của run cần nạp")
+    if (saved_config["protocol"] != PROTOCOL or saved_config["split_sha256"] != split_manifest["fold_sha256"]
+            or saved_config["metadata_sha256"] != split_manifest["metadata_sha256"]):
+        raise ValueError("Checkpoint khác protocol/split/metadata. V4 phải train mới; run v3 dùng notebook archive v3")
     if not (development_dir/required).is_file():
         if development_dir.exists() and any(development_dir.iterdir()):
             raise FileExistsError("Thư mục đích đang có dữ liệu; đổi RUN_TAG để giữ run cũ")
@@ -188,7 +192,7 @@ if RUN_TRAIN or RELOAD_RUN_DIR is not None:
 if completed_reports:
     results_summary["member"] = "Tiến"
     results_summary.to_csv(OUT_DIR/"results_summary.csv",index=False)
-    report_lines = ["# Kết quả Small CNN của Tiến", "", "Chạy trên split v3 của nhóm; test chỉ xuất khi đã được mở khóa.", ""]
+    report_lines = ["# Kết quả Small CNN của Tiến", "", "Chạy trên split v4 của nhóm; test chỉ xuất khi đã được mở khóa.", ""]
     for result in completed_reports:
         report_lines.extend([f"## {result['stage']} / {result['split']}", "",
             f"Model: {result['model']}; seed {result['seed']}; epoch {result['best_epoch']}; {result['parameters']} tham số.",
@@ -201,7 +205,7 @@ if completed_reports:
         "Tiếp tục train: Add Input output cũ, RESTORE_RUN_DIR trỏ tới run có last.pt, RUN_TRAIN=True.\\n"
         "Chỉ đánh giá lại: RUN_TRAIN=False, RELOAD_RUN_DIR trỏ tới run có best.pt/config/history/predictions_val.\\n"
         "Giữ cùng split, seed, model, preprocessing; test vẫn khóa.\\n\\n"
-        "Sau giải nén, nạp model độc lập bằng: python reload_weights.py --run-dir small_cnn_seed42_v1_development\\n"
+        "Sau giải nén, nạp model độc lập bằng: python reload_weights.py --run-dir small_cnn_seed42_v4_development\\n"
         "Thêm --tensor inputs.pt --output probs.csv để dự đoán Tensor float32 (B,4,100,300) đã qua preprocessing chung.\\n"
         "Với Parquet HMS thô, dùng notebook để giữ đúng offset/mask/log1p/quantile/Z-score.\\n"
         "best.pt = trọng số checkpoint validation tốt nhất; last.pt = trạng thái tiếp tục train (optimizer/RNG/epoch/best).\\n"

@@ -70,7 +70,7 @@ def main():
         assert not list(outputs.rglob("best.pt"))
     else:
         assert status["status"] == "completed" and status["synthetic"]
-        run = outputs/"small_cnn_seed42_v1_development"
+        run = outputs/"small_cnn_seed42_v4_development"
         cfg = json.loads((run/"config.json").read_text())
         assert cfg["protocol"]["epochs"] == 1 and cfg["completed"]
         for name in ("best.pt", "last.pt", "history.csv", "predictions_val.csv", "evaluation/summary.csv",
@@ -103,7 +103,7 @@ def main():
         import pandas as pd
         torch.save(torch.zeros(2,4,100,300), out/"preprocessed_tensor.pt")
         subprocess.run([sys.executable, str(out/"unpacked/reload_weights.py"), "--run-dir",
-                        str(out/"unpacked/small_cnn_seed42_v1_development"), "--tensor", str(out/"preprocessed_tensor.pt"),
+                        str(out/"unpacked/small_cnn_seed42_v4_development"), "--tensor", str(out/"preprocessed_tensor.pt"),
                         "--output", str(out/"reloaded_probabilities.csv")], check=True)
         probabilities = pd.read_csv(out/"reloaded_probabilities.csv").iloc[:,1:]
         assert probabilities.shape == (2,6) and ((probabilities.sum(axis=1)-1).abs()<1e-6).all()

@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from hms_eeg.shared_protocol import (PROTOCOL, file_sha256, freeze_or_load_split,
-    metadata_hash, check_spec_files, split_audit, make_raw_tensor, normalize_spectrogram)
+    metadata_hash, check_spec_files, split_audit, make_raw_tensor, normalize_spectrogram, patient_coverage_audit)
 
 
 def audit_file(task):
@@ -53,7 +53,7 @@ def audit_file(task):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--data-root",type=Path,required=True)
-    parser.add_argument("--bundle-out",type=Path,default=ROOT/"artifacts/hms_shared_split_v3")
+    parser.add_argument("--bundle-out",type=Path,default=ROOT/"artifacts/hms_shared_split_v4")
     parser.add_argument("--reports",type=Path,required=True)
     parser.add_argument("--archive",type=Path)
     parser.add_argument("--workers",type=int,default=4)
@@ -64,6 +64,7 @@ def main():
     frame, manifest = freeze_or_load_split(frame,args.bundle_out,create=True)
     summary = split_audit(frame)
     summary.to_csv(args.bundle_out/"split_audit.csv",index=False)
+    patient_coverage_audit(frame).to_csv(args.bundle_out/"patient_coverage_audit.csv",index=False)
     votes = frame[["seizure_vote","lpd_vote","gpd_vote","lrda_vote","grda_vote","other_vote"]].to_numpy(float)
     q = votes/votes.sum(axis=1,keepdims=True)
     metadata_audit = {"rows":len(frame),"patients":int(frame.patient_id.nunique()),
@@ -114,7 +115,7 @@ def main():
               "per_window_audit_sha256":file_sha256(audit_path),
               "elapsed_seconds":round(time.monotonic()-start,2),"test_evaluated":False}
     (args.bundle_out/"signal_quality_status.json").write_text(json.dumps(status,indent=2),encoding="utf-8")
-    provenance = {"date":"2026-11-30","source":"HMS competition ZIP supplied in Downloads",
+    provenance = {"date":"2026-12-01","source":"Previously extracted HMS competition ZIP supplied in Downloads",
                   "metadata_file_sha256":file_sha256(args.data_root/"train.csv"),
                   "rows":len(frame),"patients":int(frame.patient_id.nunique()),
                   "eeg_ids":int(frame.eeg_id.nunique()),"spectrogram_ids":int(frame.spectrogram_id.nunique()),

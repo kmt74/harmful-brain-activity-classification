@@ -1,5 +1,16 @@
 # Kiểm chứng notebook chung
 
+## Split v4 và inference Kaggle — 01/12/2026
+
+- 25 bài kiểm thử hiện có qua trên giao thức v4; ba bài bổ sung qua cho tính bất biến khi đảo metadata, bảo toàn mapping v3, phát hiện một bệnh nhân chi phối dù histogram lớp không đổi, và inference không cần nhãn từ trọng số v3/v4. Tổng **28 kiểm thử qua** ở hai lượt chạy.
+- V4: 85.440 train / 10.680 val / 10.680 test; 1.560 / 195 / 195 bệnh nhân; không giao patient/eeg/spectrogram ID. GPD test có 26 bệnh nhân, top-1 32,4%; validation 18 bệnh nhân, top-1 28,5%. Xem patient_coverage_audit.csv, không gọi số đoạn là số mẫu độc lập.
+- Audit chất lượng: đã bắt đầu đọc lại 38.807 cửa sổ, sau đó dừng tác vụ khi tìm lại source cache đủ 106.800 cửa sổ tại ổ dữ liệu. Xác minh hash cache đúng certificate v3, toàn bộ ID và metadata khớp, preprocessing không đổi, 11.138 file tham chiếu tồn tại/mtime không mới hơn source audit; tổng hợp lại chính xác theo split mới bằng scripts/reuse_signal_audit.py. V4 certificate ghi đầy đủ cách tái sử dụng và hash nguồn; không diễn giải elapsed 11,64 giây là thời gian đọc lại toàn bộ tín hiệu.
+- Notebook inference độc lập: PASS 9 cell trên mẫu test công khai của HMS, dùng trọng số ngẫu nhiên được đánh dấu software_test_only; tạo đúng ID và sáu xác suất tổng 1. Không gửi bài Kaggle và không có điểm test/model thật từ lần QA.
+- Notebook train v4: PASS 29 cell trên batch HMS thật ở chế độ smoke (runs/tien_v4_real_smoke), và PASS 29 cell với một epoch train tổng hợp (runs/tien_v4_synthetic_train), nạp lại best.pt/kiểm tra toàn bộ validation, xuất logs/report/ZIP/checksum. Bản phát hành không chứa output QA.
+- Notebook resume v4: PASS 29 cell (runs/tien_v4_synthetic_resume), nạp run hoàn tất và giữ last.pt/history nguyên vẹn; xuất lại bộ kết quả hợp lệ. Kiểm tra release xác nhận ba notebook không có output QA và hai notebook archive v3 khớp từng byte với commit 5acd0a1.
+- V3 notebook được giữ nguyên trong notebooks/archive/ để resume run cũ. V4 source đổi protocol/output namespace, từ chối checkpoint cũ khi train/đánh giá nội bộ. Inference Kaggle chỉ nạp model, hỗ trợ preprocessing tương thích của cả v3/v4, không thay split hoặc trọng số.
+- Chưa train model v4 trên toàn bộ HMS/GPU, chưa mở test nội bộ v4, chưa xác nhận quyền nộp/điểm chấm Kaggle của tài khoản người dùng.
+
 ## Hoàn thiện log và nạp trọng số — 01/12/2026
 
 - Bộ kiểm thử vẫn **25 passed**, bổ sung đối chiếu toàn bộ dự đoán validation sau khi nạp `best.pt`, bắt checksum trọng số bị hỏng, bảo toàn kết quả resume và phục hồi export bị ghi dở từ `last.pt`.
