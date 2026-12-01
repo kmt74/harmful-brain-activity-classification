@@ -1,5 +1,13 @@
 # Kiểm chứng notebook chung
 
+## Notebook Small CNN của Tiến — 01/12/2026
+
+- `python -m pytest -q`: **25 passed**. Kiểm tra forward/backward, lưu/nạp model và resume sau khi bị ngắt: trọng số, history và validation predictions khớp chính xác với chạy liền mạch trên CPU. Từ chối resume khác seed, chạy lại run hoàn tất không train thêm.
+- `python scripts/check_tien_notebook.py --mode real-smoke --data-root D:/Datasets/hms-harmful-brain-activity-classification --output runs/tien_real_smoke`: **PASS**, 28 cell trong kernel riêng; khôi phục split chính thức, đọc batch HMS thật, Small CNN 24.230 tham số forward/KL/backward hữu hạn. Không train model hoặc mở test.
+- `python scripts/check_tien_notebook.py --mode synthetic-train --output runs/tien_synthetic_train`: **PASS**, 28 cell; một epoch fixture tổng hợp trong bản QA riêng, xuất checkpoint, validation predictions, summary/per-class/confusion matrix/learning curve, báo cáo và ZIP. Không thay ngân sách hoặc bỏ chặn demo trong notebook phát hành. Hình confusion matrix đã được mở kiểm tra.
+- Bản phát hành `01_tien_small_cnn.ipynb` không lưu output QA, giữ dữ liệu thật/GPU/train bật và final/test tắt. Chưa train đầy đủ HMS trên GPU hoặc có số liệu đánh giá model HMS; Tiến thực hiện bước này trên Kaggle.
+- QA artifacts chỉ nằm trong `runs/` bị Git bỏ qua, không dùng làm số liệu báo cáo môn học. Thay đổi helper chung chỉ thêm checkpoint/resume, worker và log; giữ nguyên PROTOCOL, mapping, preprocessing và loss.
+
 Ngày kiểm tra 30/11/2026. Môi trường cục bộ Windows, Python 3.12.7, torch 2.15.0 CPU.
 
 ## V3 kiểm chứng trên dữ liệu HMS thật

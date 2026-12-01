@@ -331,16 +331,16 @@ def loss_smoke_test():
     return {"soft_ce": float(ce.detach()), "kl": float(kl.detach()), "same_gradient": True}
 
 
-def create_loaders(frame, spec_dir, *, stage="development", batch_size=16, seed=42):
+def create_loaders(frame, spec_dir, *, stage="development", batch_size=16, seed=42, num_workers=0):
     if stage not in {"development", "final"}:
         raise ValueError("Unknown training stage")
     fit_folds = PROTOCOL["train_folds"] if stage=="development" else list(range(1, PROTOCOL["folds"]))
     train = frame[frame.fold.isin(fit_folds)].copy()
     train_ds = SpectrogramDataset(train, spec_dir)
-    train_loader = make_dataloader(train_ds, batch_size=batch_size, shuffle=True, num_workers=0, seed=seed)
+    train_loader = make_dataloader(train_ds, batch_size=batch_size, shuffle=True, num_workers=num_workers, seed=seed)
     val_loader = None
     if stage == "development":
-        val_loader = make_dataloader(SpectrogramDataset(frame[frame.fold.eq(1)], spec_dir), batch_size=batch_size)
+        val_loader = make_dataloader(SpectrogramDataset(frame[frame.fold.eq(1)], spec_dir), batch_size=batch_size, num_workers=num_workers)
     return train_loader, val_loader
 
 
@@ -368,7 +368,8 @@ def evaluate_predictions(reference, predictions):
 
 
 def train_common(model_factory, frame, spec_dir, run_dir, manifest, *, model_name,
-                 seed=42, stage="development", final_epochs=None):
+                 seed=42, stage="development", final_epochs=None, resume=False, num_workers=0,
+                 progress_every=0):
     """Fresh model each run; common optimizer/batch/objective; no test loader here."""
     validate_shared_metadata(frame)
     assert_split_integrity(frame)
@@ -380,24 +381,55 @@ def train_common(model_factory, frame, spec_dir, run_dir, manifest, *, model_nam
         raise ValueError("Final epoch count must be fixed from validation first")
     seed_everything(seed)
     run_dir = Path(run_dir)
-    if run_dir.exists() and any(run_dir.iterdir()):
+    occupied = run_dir.exists() and any(run_dir.iterdir())
+    if occupied and not resume:
         raise FileExistsError("Use a new run directory; preserve previous results")
     run_dir.mkdir(parents=True, exist_ok=True)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model = model_factory().to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=PROTOCOL["lr"], weight_decay=PROTOCOL["weight_decay"])
-    train_loader, val_loader = create_loaders(frame, spec_dir, stage=stage, seed=seed)
+    train_loader, val_loader = create_loaders(frame, spec_dir, stage=stage, seed=seed, num_workers=num_workers)
     config = {"model_name": model_name, "seed": seed, "stage": stage, "protocol": PROTOCOL,
               "split_sha256": manifest["fold_sha256"], "metadata_sha256": manifest["metadata_sha256"],
               "parameters": sum(p.numel() for p in model.parameters()), "device": str(device),
+              "model_signature": hashlib.sha256(str(model).encode()).hexdigest(),
+              "num_workers": num_workers,
               "versions": {p: importlib.metadata.version(p) for p in ("numpy","pandas","scikit-learn","torch","pyarrow")}}
-    (run_dir/"config.json").write_text(json.dumps(config, indent=2), encoding="utf-8")
     history, best, bad, best_epoch = [], float("inf"), 0, None
+    first_epoch, elapsed_before = 1, 0.
+    target_epochs = int(final_epochs) if stage=="final" else PROTOCOL["epochs"]
+    if occupied:
+        if not (run_dir/"last.pt").is_file():
+            raise FileNotFoundError("No resumable last.pt in this run; restore its checkpoint or choose a new run name")
+        saved = torch.load(run_dir/"last.pt", map_location="cpu", weights_only=True)
+        for key in ("model_name","seed","stage","protocol","split_sha256","metadata_sha256","parameters","model_signature"):
+            if saved["config"][key] != config[key]:
+                raise ValueError(f"Resume configuration mismatch: {key}")
+        if saved["target_epochs"] != target_epochs:
+            raise ValueError("Resume epoch budget differs from the saved run")
+        model.load_state_dict(saved["model"])
+        optimizer.load_state_dict(saved["optimizer"])
+        history, best, bad, best_epoch = saved["history"], saved["best"], saved["bad"], saved["best_epoch"]
+        first_epoch, elapsed_before = saved["epoch"]+1, saved["config"]["elapsed_seconds"]
+        train_loader.generator.set_state(saved["loader_rng"])
+        torch.set_rng_state(saved["torch_rng"])
+        random.setstate(saved["python_rng"])
+        ns = saved["numpy_rng"]
+        np.random.set_state((ns[0], ns[1].numpy().astype(np.uint32), ns[2], ns[3], ns[4]))
+        if torch.cuda.is_available() and saved["cuda_rng"]:
+            torch.cuda.set_rng_state_all(saved["cuda_rng"])
+        if saved["finished"]:
+            selected = "best.pt" if stage=="development" else "final.pt"
+            model.load_state_dict(torch.load(run_dir/selected,map_location=device,weights_only=True))
+            print(f"Run already completed; loaded {selected}",flush=True)
+            return model, saved["config"]
+        print(f"Resuming after epoch {saved['epoch']}; interrupted epochs are repeated",flush=True)
+    (run_dir/"config.json").write_text(json.dumps(config, indent=2), encoding="utf-8")
     start = time.perf_counter()
-    for epoch in range(1, (int(final_epochs) if stage=="final" else PROTOCOL["epochs"]) + 1):
+    for epoch in range(first_epoch, target_epochs + 1):
         model.train()
         total, count = 0., 0
-        for batch in train_loader:
+        for step, batch in enumerate(train_loader, 1):
             optimizer.zero_grad(set_to_none=True)
             logits = model(batch["inputs"].to(device))
             loss = kl_loss(logits, batch["target_probs"].to(device))
@@ -406,6 +438,8 @@ def train_common(model_factory, frame, spec_dir, run_dir, manifest, *, model_nam
             optimizer.step()
             total += float(loss.detach()) * len(logits)
             count += len(logits)
+            if progress_every and (step % progress_every == 0 or step == len(train_loader)):
+                print(f"Epoch {epoch}/{target_epochs} batch {step}/{len(train_loader)} train_KL={total/count:.6f}",flush=True)
         row = {"epoch": epoch, "train_kl": total/count}
         if stage == "development":
             predictions = predict(model, val_loader, device)
@@ -420,15 +454,32 @@ def train_common(model_factory, frame, spec_dir, run_dir, manifest, *, model_nam
                 bad += 1
         history.append(row)
         pd.DataFrame(history).to_csv(run_dir/"history.csv", index=False)
-        print(row)
-        if stage=="development" and bad >= PROTOCOL["patience"]:
+        stopped = stage=="development" and bad >= PROTOCOL["patience"]
+        finished = stopped or epoch==target_epochs
+        if stage=="final" and finished:
+            best_epoch = int(final_epochs)
+            torch.save(model.state_dict(),run_dir/"final.pt")
+        config.update(best_epoch=best_epoch,elapsed_seconds=elapsed_before+time.perf_counter()-start,
+                      last_epoch=epoch,completed=finished)
+        (run_dir/"config.json").write_text(json.dumps(config,indent=2),encoding="utf-8")
+        ns = np.random.get_state()
+        saved = {"model":model.state_dict(),"optimizer":optimizer.state_dict(),"config":config,
+            "epoch":epoch,"target_epochs":target_epochs,"history":history,"best":best,"bad":bad,
+            "best_epoch":best_epoch,"finished":finished,"loader_rng":train_loader.generator.get_state(),
+            "torch_rng":torch.get_rng_state(),"python_rng":random.getstate(),
+            "numpy_rng":(ns[0],torch.from_numpy(ns[1].astype(np.int64)),ns[2],ns[3],ns[4]),
+            "cuda_rng":torch.cuda.get_rng_state_all() if torch.cuda.is_available() else []}
+        torch.save(saved,run_dir/"last.pt.tmp")
+        (run_dir/"last.pt.tmp").replace(run_dir/"last.pt")
+        print(row,flush=True)
+        if stopped:
             break
     if stage=="development":
         model.load_state_dict(torch.load(run_dir/"best.pt", map_location=device, weights_only=True))
     else:
         best_epoch = int(final_epochs)
         torch.save(model.state_dict(), run_dir/"final.pt")
-    config.update(best_epoch=best_epoch, elapsed_seconds=time.perf_counter()-start)
+    config.update(best_epoch=best_epoch, elapsed_seconds=elapsed_before+time.perf_counter()-start)
     (run_dir/"config.json").write_text(json.dumps(config,indent=2),encoding="utf-8")
     return model, config
 
