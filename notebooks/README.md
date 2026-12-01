@@ -1,5 +1,9 @@
 # Notebooks của nhóm
 
+**Notebook của Tiến đã sẵn sàng chạy:** [01_tien_small_cnn.ipynb](01_tien_small_cnn.ipynb).
+Small CNN 24.230 tham số, train/resume và xuất đánh giá validation ở cell cuối; dùng nguyên split/preprocessing/loss chung.
+Xem [hướng dẫn Kaggle và bàn giao output](../docs/TIEN_KAGGLE_RUNBOOK.md). Chưa train đầy đủ HMS trên GPU.
+
 ## Notebook chung hiện hành
 
 Mở [00_shared_hms_pipeline.ipynb](00_shared_hms_pipeline.ipynb) cho yêu cầu năm thành viên chạy năm backbone.

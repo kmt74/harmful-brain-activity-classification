@@ -1,5 +1,9 @@
 # Phân loại các mẫu hoạt động điện não bất thường từ EEG
 
+**Tiến — Small CNN (01/12/2026):** [notebook Kaggle đã triển khai](notebooks/01_tien_small_cnn.ipynb),
+[hướng dẫn chạy và lấy kết quả](docs/TIEN_KAGGLE_RUNBOOK.md). Đã có model, checkpoint/resume và đánh giá cuối; bật GPU, Add Input HMS rồi Run All. Chưa có kết quả train đầy đủ HMS.
+Log được ghi ra file theo từng batch/epoch; ZIP kèm trọng số, checksum và script nạp lại. Notebook kiểm tra lại toàn bộ dự đoán validation sau khi nạp `best.pt`; có chế độ chỉ đánh giá lại qua `RELOAD_RUN_DIR`.
+
 **Cập nhật 30/11/2026:** dùng [notebook chung cho năm backbone](notebooks/00_shared_hms_pipeline.ipynb).
 Notebook tự chứa code chia/khóa split, audit, preprocessing spectrogram, KL loss và train loop;
 mỗi người chỉ triển khai `build_model()`. Xem [đối chiếu báo cáo, phân công và việc còn thiếu](docs/SHARED_PIPELINE_REVIEW.md)
