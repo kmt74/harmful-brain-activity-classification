@@ -1,5 +1,6 @@
 # Frozen split checksums and embedded notebook payloads must survive Windows checkout.
 artifacts/hms_shared_split_v3/*.csv text eol=lf
 artifacts/hms_shared_split_v4/*.csv text eol=lf
+artifacts/hms_shared_split_v5/*.csv text eol=lf
 notebooks/*.ipynb text eol=lf
 notebooks/archive/*.ipynb text eol=lf

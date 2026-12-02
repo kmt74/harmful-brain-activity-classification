@@ -1,0 +1,13 @@
+{
+  "status": "feasible",
+  "metadata_sha256": "27760de7da7a84faf3fd7e858ca8beb318952e4e9998c464ad8073a2fdc2d566",
+  "fold_sha256": "097411c9163abb124ac8257d9955e3c895ba97d469c08ade2f1d84f6f082eb0c",
+  "seconds": 153.73399999999674,
+  "candidate_only": false,
+  "model_test_evaluated": false,
+  "solver_backend": "highspy",
+  "highs_version": "1.16.0",
+  "preferred_metadata_mapping_sha256": "0c9415980dc4c6e2d1bc39223cf1ccbaa035ab396015fac627e4c5ebc3317aee",
+  "metadata_constraints_passed": true,
+  "joint_distribution_equality_proven": false
+}

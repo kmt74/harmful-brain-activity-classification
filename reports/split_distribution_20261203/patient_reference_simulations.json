@@ -1,0 +1,56 @@
+[
+  {
+    "version": "v3",
+    "iterations": 300,
+    "patient_assignment_shuffled_together_across_all_classes": true,
+    "actual_max_abs_patient_signal_smd": 1.1104485411087628,
+    "actual_median_abs_patient_signal_smd": 0.13070453475036242,
+    "random_assignment_max_abs_smd_reference_q025_q50_q975": [
+      0.5223946559666195,
+      0.7469119132679349,
+      1.0699449477832232
+    ],
+    "random_assignment_median_abs_smd_reference_q025_q50_q975": [
+      0.0818337754600766,
+      0.09837822541140086,
+      0.12403359066252563
+    ],
+    "note": "Reference variability under simple patient-random assignment, not a p-value or proof of equivalence; actual design is constrained and nonrandom"
+  },
+  {
+    "version": "v4",
+    "iterations": 300,
+    "patient_assignment_shuffled_together_across_all_classes": true,
+    "actual_max_abs_patient_signal_smd": 0.7633777522694157,
+    "actual_median_abs_patient_signal_smd": 0.11609985565128185,
+    "random_assignment_max_abs_smd_reference_q025_q50_q975": [
+      0.527528201271915,
+      0.7576468736597741,
+      1.104442506330004
+    ],
+    "random_assignment_median_abs_smd_reference_q025_q50_q975": [
+      0.08060166495596992,
+      0.09901483687353757,
+      0.1221965838803585
+    ],
+    "note": "Reference variability under simple patient-random assignment, not a p-value or proof of equivalence; actual design is constrained and nonrandom"
+  },
+  {
+    "version": "v5",
+    "iterations": 300,
+    "patient_assignment_shuffled_together_across_all_classes": true,
+    "actual_max_abs_patient_signal_smd": 0.7155322866150728,
+    "actual_median_abs_patient_signal_smd": 0.10107724863727799,
+    "random_assignment_max_abs_smd_reference_q025_q50_q975": [
+      0.5155583098949644,
+      0.7481268179429967,
+      1.094694971247174
+    ],
+    "random_assignment_median_abs_smd_reference_q025_q50_q975": [
+      0.08079077578967556,
+      0.09953068409514264,
+      0.1263635761341521
+    ],
+    "note": "Reference variability under simple patient-random assignment, not a p-value or proof of equivalence; actual design is constrained and nonrandom"
+  }
+]

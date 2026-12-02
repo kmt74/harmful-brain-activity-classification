@@ -1,0 +1,728 @@
+[
+  {
+    "version": "v3",
+    "model": "fixed_soft_target_ridge_alpha10_diagnostic_only",
+    "test_used": false,
+    "prior_validation": {
+      "rows": 10677,
+      "mean_kl": 1.338211529838816,
+      "macro_f1": 0.04970247582616088,
+      "balanced_accuracy_present_classes": 0.16666666666666666,
+      "class_names": [
+        "SZ",
+        "LPD",
+        "GPD",
+        "LRDA",
+        "GRDA",
+        "Other"
+      ],
+      "support": [
+        2157,
+        1538,
+        1662,
+        1600,
+        1849,
+        1871
+      ],
+      "confusion_matrix": [
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          2157
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1538
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1662
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1600
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1849
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1871
+        ]
+      ]
+    },
+    "ridge_validation": {
+      "rows": 10677,
+      "mean_kl": 1.4252193122010015,
+      "macro_f1": 0.26859517109679504,
+      "balanced_accuracy_present_classes": 0.31393809126773686,
+      "class_names": [
+        "SZ",
+        "LPD",
+        "GPD",
+        "LRDA",
+        "GRDA",
+        "Other"
+      ],
+      "support": [
+        2157,
+        1538,
+        1662,
+        1600,
+        1849,
+        1871
+      ],
+      "confusion_matrix": [
+        [
+          1667,
+          13,
+          208,
+          11,
+          150,
+          108
+        ],
+        [
+          575,
+          7,
+          41,
+          41,
+          723,
+          151
+        ],
+        [
+          340,
+          12,
+          919,
+          40,
+          132,
+          219
+        ],
+        [
+          357,
+          278,
+          12,
+          51,
+          758,
+          144
+        ],
+        [
+          609,
+          56,
+          153,
+          40,
+          637,
+          354
+        ],
+        [
+          732,
+          56,
+          378,
+          17,
+          357,
+          331
+        ]
+      ]
+    },
+    "ridge_minus_prior_kl": 0.08700778236218537,
+    "patient_bootstrap_difference_ci95": [
+      -0.23923638361390212,
+      0.38487289855163437
+    ],
+    "validation_patients": 194,
+    "tuning_trials": 1,
+    "note": "Software learnability probe only; not the Small CNN and not a main model result",
+    "second_fixed_softmax_head": {
+      "l2": 0.001,
+      "maxiter": 150,
+      "optimizer_success": true,
+      "optimizer_message": "CONVERGENCE: NORM OF PROJECTED GRADIENT <= PGTOL",
+      "iterations": 138,
+      "validation": {
+        "rows": 10677,
+        "mean_kl": 1.2200201954471406,
+        "macro_f1": 0.29129687936467424,
+        "balanced_accuracy_present_classes": 0.3153344461940964,
+        "class_names": [
+          "SZ",
+          "LPD",
+          "GPD",
+          "LRDA",
+          "GRDA",
+          "Other"
+        ],
+        "support": [
+          2157,
+          1538,
+          1662,
+          1600,
+          1849,
+          1871
+        ],
+        "confusion_matrix": [
+          [
+            1514,
+            65,
+            159,
+            40,
+            143,
+            236
+          ],
+          [
+            447,
+            16,
+            32,
+            77,
+            575,
+            391
+          ],
+          [
+            241,
+            118,
+            896,
+            0,
+            187,
+            220
+          ],
+          [
+            213,
+            292,
+            5,
+            143,
+            681,
+            266
+          ],
+          [
+            480,
+            86,
+            91,
+            157,
+            616,
+            419
+          ],
+          [
+            672,
+            115,
+            294,
+            58,
+            324,
+            408
+          ]
+        ]
+      },
+      "softmax_minus_prior_kl": -0.11819133439167544,
+      "patient_bootstrap_difference_ci95": [
+        -0.3139567197238507,
+        0.02692378436319648
+      ]
+    },
+    "fixed_heads_total": 2
+  },
+  {
+    "version": "v4",
+    "model": "fixed_soft_target_ridge_alpha10_diagnostic_only",
+    "test_used": false,
+    "prior_validation": {
+      "rows": 10680,
+      "mean_kl": 1.3666557204681211,
+      "macro_f1": 0.04798546542695308,
+      "balanced_accuracy_present_classes": 0.16666666666666666,
+      "class_names": [
+        "SZ",
+        "LPD",
+        "GPD",
+        "LRDA",
+        "GRDA",
+        "Other"
+      ],
+      "support": [
+        2166,
+        1555,
+        1639,
+        1655,
+        1869,
+        1796
+      ],
+      "confusion_matrix": [
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          2166
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1555
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1639
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1655
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1869
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1796
+        ]
+      ]
+    },
+    "ridge_validation": {
+      "rows": 10680,
+      "mean_kl": 1.2803784048414786,
+      "macro_f1": 0.3026025927856905,
+      "balanced_accuracy_present_classes": 0.3567750114057466,
+      "class_names": [
+        "SZ",
+        "LPD",
+        "GPD",
+        "LRDA",
+        "GRDA",
+        "Other"
+      ],
+      "support": [
+        2166,
+        1555,
+        1639,
+        1655,
+        1869,
+        1796
+      ],
+      "confusion_matrix": [
+        [
+          1358,
+          13,
+          159,
+          59,
+          390,
+          187
+        ],
+        [
+          172,
+          45,
+          395,
+          37,
+          348,
+          558
+        ],
+        [
+          228,
+          21,
+          1247,
+          19,
+          40,
+          84
+        ],
+        [
+          305,
+          34,
+          148,
+          22,
+          905,
+          241
+        ],
+        [
+          378,
+          38,
+          386,
+          11,
+          812,
+          244
+        ],
+        [
+          501,
+          49,
+          163,
+          42,
+          545,
+          496
+        ]
+      ]
+    },
+    "ridge_minus_prior_kl": -0.08627731562664225,
+    "patient_bootstrap_difference_ci95": [
+      -0.2603247401146435,
+      0.13680165268147973
+    ],
+    "validation_patients": 195,
+    "tuning_trials": 1,
+    "note": "Software learnability probe only; not the Small CNN and not a main model result",
+    "second_fixed_softmax_head": {
+      "l2": 0.001,
+      "maxiter": 150,
+      "optimizer_success": false,
+      "optimizer_message": "STOP: TOTAL NO. OF ITERATIONS REACHED LIMIT",
+      "iterations": 150,
+      "validation": {
+        "rows": 10680,
+        "mean_kl": 1.2150741907070426,
+        "macro_f1": 0.32645043949576424,
+        "balanced_accuracy_present_classes": 0.3543247511753835,
+        "class_names": [
+          "SZ",
+          "LPD",
+          "GPD",
+          "LRDA",
+          "GRDA",
+          "Other"
+        ],
+        "support": [
+          2166,
+          1555,
+          1639,
+          1655,
+          1869,
+          1796
+        ],
+        "confusion_matrix": [
+          [
+            1104,
+            72,
+            174,
+            184,
+            413,
+            219
+          ],
+          [
+            139,
+            194,
+            246,
+            39,
+            476,
+            461
+          ],
+          [
+            148,
+            96,
+            1204,
+            4,
+            87,
+            100
+          ],
+          [
+            267,
+            76,
+            30,
+            55,
+            1080,
+            147
+          ],
+          [
+            314,
+            57,
+            314,
+            8,
+            878,
+            298
+          ],
+          [
+            410,
+            111,
+            60,
+            82,
+            677,
+            456
+          ]
+        ]
+      },
+      "softmax_minus_prior_kl": -0.15158152976107828,
+      "patient_bootstrap_difference_ci95": [
+        -0.30352155343452375,
+        0.024498981485459148
+      ]
+    },
+    "fixed_heads_total": 2
+  },
+  {
+    "version": "v5",
+    "model": "fixed_soft_target_ridge_alpha10_diagnostic_only",
+    "test_used": false,
+    "prior_validation": {
+      "rows": 10733,
+      "mean_kl": 1.373389861570807,
+      "macro_f1": 0.05033486262722143,
+      "balanced_accuracy_present_classes": 0.16666666666666666,
+      "class_names": [
+        "SZ",
+        "LPD",
+        "GPD",
+        "LRDA",
+        "GRDA",
+        "Other"
+      ],
+      "support": [
+        2129,
+        1462,
+        1690,
+        1679,
+        1864,
+        1909
+      ],
+      "confusion_matrix": [
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          2129
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1462
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1690
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1679
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1864
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1909
+        ]
+      ]
+    },
+    "ridge_validation": {
+      "rows": 10733,
+      "mean_kl": 1.314944847992488,
+      "macro_f1": 0.3404624098640767,
+      "balanced_accuracy_present_classes": 0.375943080330275,
+      "class_names": [
+        "SZ",
+        "LPD",
+        "GPD",
+        "LRDA",
+        "GRDA",
+        "Other"
+      ],
+      "support": [
+        2129,
+        1462,
+        1690,
+        1679,
+        1864,
+        1909
+      ],
+      "confusion_matrix": [
+        [
+          1700,
+          2,
+          63,
+          16,
+          143,
+          205
+        ],
+        [
+          556,
+          128,
+          131,
+          69,
+          302,
+          276
+        ],
+        [
+          331,
+          28,
+          878,
+          10,
+          210,
+          233
+        ],
+        [
+          291,
+          101,
+          147,
+          85,
+          765,
+          290
+        ],
+        [
+          339,
+          35,
+          42,
+          16,
+          1001,
+          431
+        ],
+        [
+          592,
+          32,
+          138,
+          36,
+          610,
+          501
+        ]
+      ]
+    },
+    "ridge_minus_prior_kl": -0.05844501357831897,
+    "patient_bootstrap_difference_ci95": [
+      -0.21043436258060935,
+      0.10371527080740969
+    ],
+    "validation_patients": 195,
+    "tuning_trials": 1,
+    "note": "Software learnability probe only; not the Small CNN and not a main model result",
+    "second_fixed_softmax_head": {
+      "l2": 0.001,
+      "maxiter": 150,
+      "optimizer_success": false,
+      "optimizer_message": "STOP: TOTAL NO. OF ITERATIONS REACHED LIMIT",
+      "iterations": 150,
+      "validation": {
+        "rows": 10733,
+        "mean_kl": 1.2008978066764668,
+        "macro_f1": 0.38667385280489724,
+        "balanced_accuracy_present_classes": 0.3902478313385153,
+        "class_names": [
+          "SZ",
+          "LPD",
+          "GPD",
+          "LRDA",
+          "GRDA",
+          "Other"
+        ],
+        "support": [
+          2129,
+          1462,
+          1690,
+          1679,
+          1864,
+          1909
+        ],
+        "confusion_matrix": [
+          [
+            1481,
+            13,
+            41,
+            48,
+            235,
+            311
+          ],
+          [
+            437,
+            233,
+            94,
+            60,
+            291,
+            347
+          ],
+          [
+            295,
+            126,
+            839,
+            12,
+            157,
+            261
+          ],
+          [
+            193,
+            131,
+            30,
+            339,
+            726,
+            260
+          ],
+          [
+            243,
+            41,
+            6,
+            143,
+            975,
+            456
+          ],
+          [
+            498,
+            62,
+            102,
+            76,
+            665,
+            506
+          ]
+        ]
+      },
+      "softmax_minus_prior_kl": -0.17249205489433989,
+      "patient_bootstrap_difference_ci95": [
+        -0.29111340246870526,
+        -0.05655817392855825
+      ]
+    },
+    "fixed_heads_total": 2
+  }
+]

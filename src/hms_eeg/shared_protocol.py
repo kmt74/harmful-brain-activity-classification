@@ -32,12 +32,13 @@ from .constants import CLASS_NAMES, VOTE_COLUMNS
 from .targets import normalized_votes, consensus_indices
 from .spectrogram_dataset import SpectrogramDataset, make_dataloader, make_raw_tensor, normalize_spectrogram
 from .evaluation import classification_metrics
-from .split_design import SPLIT_DESIGN, constrained_patient_folds, validate_holdout_design, patient_coverage_audit
+from .split_design import patient_coverage_audit
+from .split_design_v5 import DESIGN_V5, constrained_v5_folds, validate_v5, pairwise_distribution_audit
 
 PROTOCOL = {
-    "version": "hms-shared-v4-patient-coverage-test10", "seed": 42, "folds": 10,
-    "split_algorithm": "MILP-patient-holdouts-v1;train-SGKF8",
-    "split_constraints": SPLIT_DESIGN,
+    "version": "hms-shared-v5-joint-annotation-test10", "seed": 42, "folds": 10,
+    "split_algorithm": "sequential-MILP-patient-joint-annotation-v1;train-SGKF8",
+    "split_constraints": DESIGN_V5,
     "test_fold": 0, "val_fold": 1, "train_folds": list(range(2, 10)),
     "target_fractions": {"train": 0.8, "val": 0.1, "test": 0.1},
     "class_order": list(VOTE_COLUMNS), "input_shape": [4, 100, 300],
@@ -117,8 +118,8 @@ def assert_split_integrity(frame):
 
 
 def balanced_patient_folds(frame):
-    """Create the v4 metadata-only constrained split; consumers load its frozen mapping."""
-    return constrained_patient_folds(frame, seed=PROTOCOL["seed"], design=PROTOCOL["split_constraints"])
+    """Create the v5 metadata-only constrained split; consumers load its frozen mapping."""
+    return constrained_v5_folds(frame, seed=PROTOCOL["seed"], design=PROTOCOL["split_constraints"])
 
 
 def freeze_or_load_split(frame, directory, *, create=False, expected_sha256=None, existing_folds=None):
@@ -157,7 +158,7 @@ def freeze_or_load_split(frame, directory, *, create=False, expected_sha256=None
             mapping = frame[["label_id"]].assign(fold=balanced_patient_folds(frame))
         joined = _join_split(frame, mapping)
         assert_split_integrity(joined)
-        validate_holdout_design(joined, design=PROTOCOL["split_constraints"])
+        validate_v5(joined, design=PROTOCOL["split_constraints"])
         directory.mkdir(parents=True, exist_ok=True)
         mapping.sort_values("label_id").to_csv(csv_path, index=False, lineterminator="\n")
         manifest = {
@@ -171,7 +172,7 @@ def freeze_or_load_split(frame, directory, *, create=False, expected_sha256=None
         manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     joined = _join_split(frame, mapping)
     assert_split_integrity(joined)
-    validate_holdout_design(joined, design=PROTOCOL["split_constraints"])
+    validate_v5(joined, design=PROTOCOL["split_constraints"])
     joined["split"] = np.where(joined.fold.eq(0), "test", np.where(joined.fold.eq(1), "val", "train"))
     return joined, manifest
 

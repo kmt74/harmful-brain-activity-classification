@@ -6,6 +6,7 @@ import pandas as pd
 import pytest
 
 from hms_eeg import shared_protocol as s
+from hms_eeg.split_design import validate_holdout_design
 
 
 def test_v4_rejects_concentration_even_with_matching_class_histograms(tmp_path):
@@ -13,7 +14,7 @@ def test_v4_rejects_concentration_even_with_matching_class_histograms(tmp_path):
     metadata=pd.read_csv(root/"train.csv")
     metadata=pd.concat([metadata.assign(label_id=metadata.label_id+i*len(metadata)) for i in range(3)],ignore_index=True)
     frame,_=s.freeze_or_load_split(metadata,tmp_path/"split",create=True)
-    s.validate_holdout_design(frame)
+    validate_holdout_design(frame)
     a,b,c=frame[frame.fold.eq(1)].patient_id.unique()
     # Move four GPD annotations onto one patient's segments, preserving holdout hard/soft
     # class marginals, patient-class presence, row counts, votes and agreement strata.
@@ -30,7 +31,7 @@ def test_v4_rejects_concentration_even_with_matching_class_histograms(tmp_path):
     assert audit.loc[("val","GPD"),"patients"]==3
     assert audit.loc[("val","GPD"),"largest_patient_share"]==pytest.approx(7/9)
     with pytest.raises(ValueError,match="dominated"):
-        s.validate_holdout_design(bad)
+        validate_holdout_design(bad)
 
 
 def test_v4_split_is_order_independent_and_v3_artifact_stays_frozen(tmp_path):

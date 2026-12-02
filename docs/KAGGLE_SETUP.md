@@ -1,4 +1,4 @@
-> Bản hiện hành là split v4: 85.440 train / 10.680 validation / 10.680 test. V4 phải train mới; xem [kế hoạch](NEXT_STEPS_V4.md). Notebook [02_tien_kaggle_inference.ipynb](../notebooks/02_tien_kaggle_inference.ipynb) tạo submission từ trọng số Small CNN v3/v4 đã hoàn tất.
+> Bản hiện hành là split v5: 85.410 train / 10.733 validation / 10.657 test. V5 phải train mới; xem [kế hoạch](NEXT_STEPS_V5.md). Notebook [02_tien_kaggle_inference.ipynb](../notebooks/02_tien_kaggle_inference.ipynb) tạo submission từ trọng số Small CNN v3/v4 đã hoàn tất.
 
 # Dùng dữ liệu và split HMS chung trên Kaggle
 

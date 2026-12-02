@@ -1,3 +1,7 @@
+# Notebook v3/v4 lưu để tái lập lần chạy cũ
+
+Hai bản v3 giữ nguyên từ commit 5acd0a1; hai bản v4 giữ nguyên từ commit 0298786. Dùng đúng phiên bản notebook tương ứng với checkpoint. Bản hiện hành dùng v5; v5 phải train mới vì bệnh nhân test thay đổi. Không trộn kết quả giữa các split. Notebook inference hiện hành có thể nạp model Small CNN v3/v4/v5 cho Kaggle nếu preprocessing tương thích.
+
 # Notebook v3 lưu để tái lập lần chạy cũ
 
 Hai notebook ở đây được giữ nguyên từ commit `5acd0a1`. Chúng tự chứa source/protocol/mapping v3, có thể đọc/resume checkpoint v3. SHA mapping v3: `e07d3d907e5780b82e65096f855a94a9573b9aa2d6e9a6e56bce8a37ddf10fd5`.

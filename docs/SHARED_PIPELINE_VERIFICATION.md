@@ -1,5 +1,16 @@
 # Kiểm chứng notebook chung
 
+## Kiểm chứng phân phối và v5 — 03/12/2026
+
+- Đọc trực tiếp **106.800 cửa sổ / 11.138 file**, trích 48 đặc trưng và hash raw đã mask/tensor float32 đúng preprocessing. Không có exact duplicate group trong cả hai loại hash; không khẳng định loại trừ near-duplicate hoặc mọi lỗi danh tính. Feature cache SHA `3f890cbd9d266427b8f7c5d5df2723a2a1ff74a1f4ce51eca652f9947c2b1bb4`, ở runs/ không commit; aggregate certificate/report được commit.
+- V4 còn lệch annotation conditional và số đoạn/bệnh nhân. Đã thử MILP với các ràng buộc chặt hơn; một số lần hết ngân sách/chưa có nghiệm, không diễn giải là bất khả thi. Sau đó dùng metadata patient-swap làm warm start, nới hai ràng buộc phụ về số bệnh nhân/lớp và strata độ dài, giữ các ngưỡng nghiệm thu từng cặp. HiGHS 1.16.0 tìm nghiệm hợp lệ trong 153,734 giây. Không xem điểm model test để chọn mapping; chi tiết nằm trong docs/NEXT_STEPS_V5.md.
+- V5: train **85.410/1.560 bệnh nhân**, val **10.733/195**, test **10.657/195**. Test 9,978%; mọi nhóm patient/EEG/spectrogram nguyên vẹn. Mapping SHA `097411c9163abb124ac8257d9955e3c895ba97d469c08ade2f1d84f6f082eb0c`.
+- PASS **63 tiêu chí metadata** giữa ba cặp tập: max gap tỷ lệ lớp 0,631 điểm phần trăm, soft means 0,539, mean agreement 0,600; annotation conditional 3,694; conditional soft targets 4,141. Lớp holdout có N hiệu dụng theo trọng số đoạn ít nhất 11,055; top-1 cao nhất 20,645%. Đây là kiểm chứng các đại lượng hữu hạn, không phải chứng minh P(X,Y) bằng nhau.
+- Chẩn đoán trên train/val (không model test): patient-level 5-fold OOF domain AUC v5 linear 0,4624, nonlinear 0,4937; CI trong JSON. Probe softmax tuyến tính fixed budget cho val KL 1,2009 so prior 1,3734, patient-bootstrap Δ CI95 [-0,2911;-0,0566]; hết budget 150 vòng chưa đạt tiêu chí hội tụ nên không gọi đây là optimum. Ridge và mọi split cũ đều được báo, không loại kết quả xấu. Không phải kết quả backbone chính.
+- Tất cả 48 đặc trưng được so cả theo đoạn và theo trung vị bệnh nhân, trong từng lớp. V5 vẫn có max |SMD| 0,7155; 300 phép gán ngẫu nhiên nguyên bệnh nhân cho tham chiếu biến thiên có median max |SMD| 0,7481 và khoảng tham chiếu 0,5156–1,0947. Đây không phải p-value vì thiết kế thực tế có ràng buộc. Không che những khác biệt hoặc khẳng định mọi tín hiệu cùng phân phối.
+- `pytest -q`: **30 passed**. Notebook v5 PASS **30 cell** trên batch HMS thật (không train), và PASS 30 cell với một epoch synthetic, kiểm tra nạp best.pt, report/log/ZIP/checksum. Artifact và source nội bộ chỉ chứa output QA dưới runs/. Bản phát hành không có output QA.
+- Archive v3/v4 được giữ để đọc run cũ. V5 phải train mới; chưa train toàn bộ HMS/GPU hoặc chấm model trên test v5. Xem [báo cáo đầy đủ](../reports/split_distribution_20261203/REPORT_VI.md).
+
 ## Split v4 và inference Kaggle — 01/12/2026
 
 - 25 bài kiểm thử hiện có qua trên giao thức v4; ba bài bổ sung qua cho tính bất biến khi đảo metadata, bảo toàn mapping v3, phát hiện một bệnh nhân chi phối dù histogram lớp không đổi, và inference không cần nhãn từ trọng số v3/v4. Tổng **28 kiểm thử qua** ở hai lượt chạy.
