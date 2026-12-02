@@ -2,6 +2,8 @@
 
 Phát hành sau kiểm chứng ngày 03/12/2026; không thay hoặc xóa bundle v3/v4.
 
+`preflight_windows.json` bổ sung 64 ID train/validation và hash nguồn đã kiểm chứng, được nhúng vào notebook 00/01 để kiểm tra dữ liệu trước khi train. Hash tensor thô đã mask phải khớp; hash chuẩn hóa chỉ để đối chiếu vì có thể khác số học giữa CPU/NumPy. Không chứa tensor hoặc tín hiệu test, không thay đổi mapping hay protocol. Chế độ `RUN_TRAIN=False` chỉ kiểm tra, không chạy backbone.
+
 | Phần | Mẫu | Bệnh nhân | Tỷ lệ mẫu |
 |---|---:|---:|---:|
 | Train | 85.410 | 1.560 | 79,972% |

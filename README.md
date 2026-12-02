@@ -1,6 +1,7 @@
 # Phân loại các mẫu hoạt động điện não bất thường từ EEG
 
 **Việc làm tiếp:** xem [kế hoạch v5](docs/NEXT_STEPS_V5.md). Giữ ZIP lần chạy v3/v4; v5 phải train mới.
+**Notebook 00/01 cập nhật 03/12:** có bước kiểm tra dữ liệu trước khi train (64 cửa sổ thật và 63 tiêu chí metadata), không đổi mapping/hyperparameter. `RUN_TRAIN=False` chỉ kiểm tra dữ liệu/loss, không chạy backbone; notebook 01 vẫn mặc định True để Tiến train trên Kaggle. Xem [kết quả kiểm tra không train model](reports/data_pipeline_check_20261203/REPORT_VI.md).
 Để nộp Kaggle, dùng [notebook inference của Tiến](notebooks/02_tien_kaggle_inference.ipynb), hỗ trợ trọng số v3/v4/v5 đã train xong.
 Bản notebook v3/v4 để đọc/resume run cũ nằm trong [archive](notebooks/archive/README.md).
 

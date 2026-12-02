@@ -1,4 +1,4 @@
-"""Execute Tien's notebook on real inputs or a clearly isolated synthetic training fixture."""
+"""Check real notebook data without running a model, or use an explicit synthetic train fixture."""
 import argparse
 import hashlib
 import json
@@ -14,13 +14,14 @@ from nbclient import NotebookClient
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--mode", choices=("real-smoke", "synthetic-train", "synthetic-reload", "synthetic-resume"), required=True)
+    parser.add_argument("--mode", choices=("real-check", "real-smoke", "synthetic-train", "synthetic-reload", "synthetic-resume"), required=True)
     parser.add_argument("--data-root", type=Path)
     parser.add_argument("--restore", type=Path, help="Prior synthetic run directory for synthetic-reload")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    if args.mode == "real-smoke" and args.data_root is None:
-        parser.error("--data-root is required for real-smoke")
+    real_check = args.mode in {"real-check", "real-smoke"}
+    if real_check and args.data_root is None:
+        parser.error("--data-root is required for real-check")
     if args.mode in {"synthetic-reload", "synthetic-resume"} and args.restore is None:
         parser.error("--restore is required for synthetic-reload or synthetic-resume")
     root = Path(__file__).resolve().parents[1]
@@ -36,8 +37,14 @@ def main():
     config.source += "REQUIRE_GPU = False\nNUM_WORKERS = 0\n"
     helper = next(c for c in book.cells if c.cell_type == "code" and "def train_common(" in c.source)
     helper.source += "\ntorch.set_num_threads(2)\n"
-    if args.mode == "real-smoke":
+    if real_check:
         config.source += f"RUN_TRAIN = False\nDATA_ROOT = Path({str(args.data_root.resolve())!r})\n"
+        helper.source += '''
+def forbidden_model_execution(*args, **kwargs):
+    raise AssertionError("Real-check must not construct a model or optimizer")
+torch.nn.Module.__init__ = forbidden_model_execution
+torch.optim.Optimizer.__init__ = forbidden_model_execution
+'''
     else:
         config.source += "DEMO_MODE = True\nRUN_FULL_SIGNAL_AUDIT = True\n"
         helper.source += 'PROTOCOL["epochs"] = 1  # QA fixture only, never released\n'
@@ -62,10 +69,17 @@ def main():
     nbformat.write(book, out/"01_tien_small_cnn.executed.ipynb")
     assert not [o for c in book.cells if c.cell_type == "code" for o in c.outputs if o.output_type == "error"]
     spec = json.loads((outputs/"model_spec.json").read_text(encoding="utf-8"))
-    assert spec["parameters"] == 24230
+    assert spec["expected_parameters"] == 24230
+    if real_check:
+        assert spec["parameters"] is None and not spec["model_constructed"]
+    else:
+        assert spec["parameters"] == 24230 and spec["model_constructed"]
     status = json.loads((outputs/"evaluation_status.json").read_text())
     assert not list(outputs.rglob("predictions_test.csv"))
-    if args.mode == "real-smoke":
+    preflight = json.loads((outputs/"data_preflight.json").read_text())
+    assert preflight["status"] == "PASS" and not preflight["model_executed"]
+    if real_check:
+        assert preflight["fresh_windows_checked"] == 64 and preflight["published_raw_hashes_verified"]
         assert status["status"] == "not_run" and not status["synthetic"]
         assert not list(outputs.rglob("best.pt"))
     else:
@@ -110,7 +124,8 @@ def main():
         # Mark the isolated artifacts so they cannot be mistaken for an HMS experiment.
         (out/"SYNTHETIC_QA_ONLY.txt").write_text("Synthetic fixture: software validation only; not HMS results.")
     print(json.dumps({"status": "PASS", "mode": args.mode, "cells": len(book.cells),
-                      "parameters": spec["parameters"], "test_evaluation": False}, indent=2))
+                      "parameters": spec["parameters"], "model_training": not real_check,
+                      "test_evaluation": False}, indent=2))
 
 
 if __name__ == "__main__":

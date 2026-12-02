@@ -6,6 +6,10 @@
 
 Dùng [01_tien_small_cnn.ipynb](../notebooks/01_tien_small_cnn.ipynb). Notebook độc lập, đã có model và train loop; không cần clone repo hoặc cài timm.
 
+**Bản cập nhật kiểm tra dữ liệu 03/12/2026:** cả notebook 00 và 01 tự đọc lại 64 cửa sổ train/validation trước khi train, đối chiếu hash nguồn, nhãn theo ID, shape/mask và công thức KL; kiểm tra 63 tiêu chí metadata. Kết quả nằm trong `data_preflight.json`, `preflight_metadata_checks.csv`, `preflight_id_checks.csv`, `preflight_window_checks.csv`. Hash chuẩn hóa chỉ để đối chiếu vì có thể khác số học giữa CPU/NumPy; hash nguồn thô phải khớp. Không đọc tín hiệu test ở bước này.
+
+Muốn chạy kiểm tra trước: đặt `RUN_TRAIN=False`, `RUN_FINAL=False`, `RELOAD_RUN_DIR=None`. Chế độ này **không tạo/chạy Small CNN hoặc optimizer**, không xuất điểm model/trọng số. Để train trên Kaggle sau khi kiểm tra, đặt lại `RUN_TRAIN=True` và bật GPU. Bản 01 phát hành vẫn mặc định `RUN_TRAIN=True`; bản 00 mặc định False để từng người triển khai backbone.
+
 1. Tải file notebook về, mở Kaggle và chọn Import Notebook / Upload Notebook.
 2. Add Input competition **HMS – Harmful Brain Activity Classification**. Cần thấy `train.csv` và `train_spectrograms/`. Nếu chưa có quyền, làm theo [hướng dẫn dữ liệu](KAGGLE_SETUP.md), chấp nhận rules bằng tài khoản của mình. Không upload ZIP 19 GB.
 3. Chọn GPU trong Settings / Session options. Giữ mặc định `RUN_TRAIN=True`, `DEMO_MODE=False`, `CREATE_SPLIT=False`, `RUN_FINAL=False`, `UNLOCK_TEST=False`.
@@ -13,6 +17,8 @@ Dùng [01_tien_small_cnn.ipynb](../notebooks/01_tien_small_cnn.ipynb). Notebook 
 5. Khi hoàn tất, tải `/kaggle/working/tien_small_cnn_v5/tien_small_cnn_outputs.zip` trong Output. Gửi ZIP và URL/version notebook cho nhóm.
 
 Model gồm ba khối Conv 16/32/64 + GroupNorm + ReLU + MaxPool, global average pooling và Linear 6 logits: **24.230 tham số**, khởi tạo ngẫu nhiên. Dùng cùng split, preprocessing, KL loss và AdamW với các thành viên khác. Train 85.410 mẫu, validation 10.733, test 10.657; tách theo bệnh nhân. Chưa có điểm HMS được điền sẵn.
+
+`train_kl` là loss online lúc trọng số thay đổi qua các batch, còn `val_kl` được đo sau epoch; không coi đây là hai phép đo tại cùng checkpoint. Split v5 đạt ngưỡng metadata nhưng còn chênh lệch đặc trưng tín hiệu, không cam kết validation loss giảm. Log cũ nhóm gửi thuộc v3; v5 phải train mới. Xem [kiểm tra chỉ dữ liệu/code](../reports/data_pipeline_check_20261203/REPORT_VI.md).
 
 Cell cuối xuất `results_summary.csv`, `TIEN_RUN_REPORT.md`, KL, macro-F1, balanced accuracy, metric từng lớp, confusion matrix và learning curve. ZIP kèm cấu hình, code model, `best.pt`, `last.pt`, history và validation predictions. Đây là đánh giá validation; test vẫn khóa đến khi nhóm chốt cả năm model.
 
