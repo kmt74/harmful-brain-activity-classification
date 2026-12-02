@@ -1,0 +1,7 @@
+version,hash,duplicate_hash_groups,cross_patient_groups,cross_split_groups,cross_split_rows,cross_split_different_consensus_groups
+v3,raw_sha256,0,0,0,0,0
+v3,normalized_sha256,0,0,0,0,0
+v4,raw_sha256,0,0,0,0,0
+v4,normalized_sha256,0,0,0,0,0
+v5,raw_sha256,0,0,0,0,0
+v5,normalized_sha256,0,0,0,0,0

@@ -1,4 +1,4 @@
-"""Reaggregate checksum-verified v3 per-window checks onto v4 without rereading signals."""
+"""Reaggregate checksum-verified v3 per-window checks onto v5 without rereading signals."""
 import argparse
 import json
 from pathlib import Path
@@ -17,7 +17,7 @@ def main():
     parser.add_argument("--data-root",type=Path,required=True)
     parser.add_argument("--source-audit",type=Path,required=True)
     parser.add_argument("--source-bundle",type=Path,default=ROOT/"artifacts/hms_shared_split_v3")
-    parser.add_argument("--bundle-out",type=Path,default=ROOT/"artifacts/hms_shared_split_v4")
+    parser.add_argument("--bundle-out",type=Path,default=ROOT/"artifacts/hms_shared_split_v5")
     parser.add_argument("--reports",type=Path,required=True)
     args=parser.parse_args();start=time.monotonic()
     old=json.loads((args.source_bundle/"signal_quality_status.json").read_text())
@@ -55,12 +55,12 @@ def main():
     status={"scope":"full","checked_rows":len(quality),"total_rows":len(frame),"structural_errors":0,
         "metadata_sha256":metadata_hash(frame),"fold_sha256":manifest["fold_sha256"],"protocol_version":PROTOCOL["version"],
         "per_window_audit_sha256":file_sha256(path),"elapsed_seconds":round(time.monotonic()-start,2),"test_evaluated":False,
-        "audit_mode":"reused_frozen_window_results_reaggregated_for_v4",
+        "audit_mode":"reused_frozen_window_results_reaggregated_for_v5",
         "source_audit_sha256":old["per_window_audit_sha256"],"source_certificate_sha256":file_sha256(args.source_bundle/"signal_quality_status.json"),
         "source_protocol_version":old["protocol_version"],"source_audit_elapsed_seconds":old["elapsed_seconds"],
         "preprocess_unchanged":True,"referenced_files_not_newer_than_source_audit":True}
     (args.bundle_out/"signal_quality_status.json").write_text(json.dumps(status,indent=2),encoding="utf-8")
-    provenance.update(date="2026-12-01",source="Same extracted competition data as v3; verified raw metadata and cached audit",
+    provenance.update(date="2026-12-03",source="Same extracted competition data as v3; verified raw metadata and cached audit",
                       source_bundle="artifacts/hms_shared_split_v3",source_provenance_sha256=file_sha256(args.source_bundle/"data_provenance.json"))
     (args.bundle_out/"data_provenance.json").write_text(json.dumps(provenance,indent=2),encoding="utf-8")
     print(json.dumps(status,indent=2))

@@ -1,0 +1,19 @@
+{
+  "scope": "full",
+  "checked_rows": 106800,
+  "total_rows": 106800,
+  "structural_errors": 0,
+  "metadata_sha256": "27760de7da7a84faf3fd7e858ca8beb318952e4e9998c464ad8073a2fdc2d566",
+  "fold_sha256": "097411c9163abb124ac8257d9955e3c895ba97d469c08ade2f1d84f6f082eb0c",
+  "protocol_version": "hms-shared-v5-joint-annotation-test10",
+  "per_window_audit_sha256": "6eb6f57016276d138e9e2bf3970d0365b21de0fb1cf15a6742234078d27b8786",
+  "elapsed_seconds": 8.33,
+  "test_evaluated": false,
+  "audit_mode": "reused_frozen_window_results_reaggregated_for_v5",
+  "source_audit_sha256": "b514a38aad3edd916b89bd7f6f403b51ce01bc68c443c8abab989b2f1287489c",
+  "source_certificate_sha256": "05d59e523180559f629a359ca1b341d357e52d84f01c1acde399f289f8813ce9",
+  "source_protocol_version": "hms-shared-v3-balanced-test10",
+  "source_audit_elapsed_seconds": 650.83,
+  "preprocess_unchanged": true,
+  "referenced_files_not_newer_than_source_audit": true
+}

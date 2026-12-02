@@ -53,7 +53,7 @@ def audit_file(task):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--data-root",type=Path,required=True)
-    parser.add_argument("--bundle-out",type=Path,default=ROOT/"artifacts/hms_shared_split_v4")
+    parser.add_argument("--bundle-out",type=Path,default=ROOT/"artifacts/hms_shared_split_v5")
     parser.add_argument("--reports",type=Path,required=True)
     parser.add_argument("--archive",type=Path)
     parser.add_argument("--workers",type=int,default=4)

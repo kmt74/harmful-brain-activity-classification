@@ -8,7 +8,7 @@ import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
 cells = []
-OFFICIAL_DIR = ROOT / "artifacts/hms_shared_split_v4"
+OFFICIAL_DIR = ROOT / "artifacts/hms_shared_split_v5"
 OFFICIAL = None
 if (OFFICIAL_DIR/"split_manifest.json").is_file() and (OFFICIAL_DIR/"train_folds.csv").is_file():
     audit_status = None
@@ -50,7 +50,7 @@ Mỗi người chỉ thay `build_model()`; notebook chứa toàn bộ code cần
 Đơn vị dự đoán là **một `label_id`**, đơn vị độc lập để chia tập là **bệnh nhân `patient_id`**.
 Đầu vào `(B,4,100,300)` → backbone → **6 logits** → phân bố phiếu chuyên gia.
 
-**Trạng thái 01/12/2026:** dữ liệu thật đã được tải từ ZIP HMS, chia theo bệnh nhân và audit trước khi phát hành.
+**Trạng thái 03/12/2026:** dữ liệu thật đã được tải từ ZIP HMS, chia theo bệnh nhân và audit trước khi phát hành.
 Notebook phát hành kèm bản đồ ID/fold đã khóa; mọi thành viên dùng cùng bản, không tự chia lại.
 Chưa huấn luyện backbone và chưa đánh giá model trên test.
 `DEMO_MODE=True` chỉ để kiểm thử phần mềm bằng dữ liệu tổng hợp; không đưa số đó vào báo cáo BTL.
@@ -113,7 +113,7 @@ md('''
    Gắn trực tiếp competition để dữ liệu chỉ đọc ở `/kaggle/input`; `/kaggle/working` dành cho output.
 4. **Giữ `CREATE_SPLIT=False`. Split chính thức đã nhúng trong notebook**, được giải mã ra `SPLIT_DIR` và kiểm tra SHA-256.
    Không cần gắn dataset split riêng hoặc chia lại; chỉ cần gắn dữ liệu HMS gốc.
-   Bản tương đương trong repo ở `artifacts/hms_shared_split_v4/`. Không chép Parquet thành ba bộ train/val/test.
+   Bản tương đương trong repo ở `artifacts/hms_shared_split_v5/`. Không chép Parquet thành ba bộ train/val/test.
 5. Chạy các cell audit/loader/loss; triển khai `build_model` theo mục 10. Bật `RUN_TRAIN` khi sẵn sàng.
 6. Test chỉ dùng sau khi khóa cả bảng. Fit mới trên folds 1–9 (90% dữ liệu), số epoch lấy từ lần development đã chốt;
    không early stopping trên test. Không dùng test Kaggle thiếu nhãn để tính điểm nội bộ.
@@ -135,10 +135,10 @@ import os
 DEMO_MODE = False
 DATA_ROOT = None  # ví dụ Path(r"D:/HMS") hoặc /kaggle/input/...; None = tìm HMS trên Kaggle
 CREATE_SPLIT = False  # đã có split chính thức; cả năm người giữ False
-SPLIT_DIR = Path("/kaggle/working/hms_shared_split_v4" if Path("/kaggle").exists() else "runs/hms_shared_split_v4")
+SPLIT_DIR = Path("/kaggle/working/hms_shared_split_v5" if Path("/kaggle").exists() else "runs/hms_shared_split_v5")
 EXPECTED_SPLIT_SHA256 = OFFICIAL_EXPECTED_SHA256  # đã pin trong bản phát hành
 EXISTING_FOLDS = None  # Path tới fold chính thức nếu nhóm đã chốt trước đó
-OUT_DIR = Path("/kaggle/working/hms_shared_outputs_v4" if Path("/kaggle").exists() else "runs/hms_shared_outputs_v4")
+OUT_DIR = Path("/kaggle/working/hms_shared_outputs_v5" if Path("/kaggle").exists() else "runs/hms_shared_outputs_v5")
 RUN_FULL_SIGNAL_AUDIT = False  # full audit đã làm chung; True nếu muốn chạy lại ở máy này
 RUN_TRAIN = False
 RUN_FINAL = False
@@ -164,36 +164,54 @@ Kênh hằng hoặc toàn lỗi thành 0; audit phải báo tần suất những
 Đây là chuẩn hóa **từng mẫu**, tính từ chính input của mẫu đó, có thể áp dụng lúc suy luận, không fit từ tập test.
 Nếu đổi sang chuẩn hóa toàn tập, mọi tham số phải fit chỉ trên train rồi đóng băng. Giữ nguyên phương pháp cho cả năm người.
 ''')
-for name in ("constants", "targets", "evaluation", "spectrogram_dataset", "split_design"):
+for name in ("constants", "targets", "evaluation", "spectrogram_dataset", "split_design", "split_design_v5"):
     code(inline_module(name))
 md('''
-## 5. Split v4: độc lập bệnh nhân, cân nhãn và độ đa dạng bệnh nhân
+## 5. Split v5 — cân bệnh nhân và chất lượng nhãn trong từng lớp
 
-V4 sửa hạn chế của v3: GPD ở test v3 có 2.008 đoạn nhưng chỉ từ 3 bệnh nhân, 99% từ một người.
-Dùng tối ưu khả thi MILP trên metadata, seed 42 để hoán vị thứ tự bệnh nhân; không dùng điểm model.
-Một bệnh nhân nguyên vẹn thuộc đúng một tập. Ràng buộc trước khi phát hành:
+V5 sửa hai hạn chế phát hiện khi kiểm chứng v4: số đoạn trung vị mỗi bệnh nhân train/val/test là 21/8/7,
+LPD có ≥10 phiếu tương ứng 46,7%/71,2%/54,6%. Cân histogram lớp toàn cục không đủ cân chất lượng nhãn.
+V3/v4 được lưu nguyên ở notebooks/archive/. V5 là thiết kế metadata-only, không chọn theo điểm model/Kaggle.
 
-- Mỗi holdout lấy 10% số đoạn và bệnh nhân (cho phép floor/ceil khi số tổng không chia hết cho 10).
-- Sáu consensus counts, soft-target mass, nhóm ≥10 phiếu và ba mức max(q) <0.6 / 0.6–0.9 / ≥0.9
-  đều trong ±5% tương đối quanh lượng mục tiêu của holdout; số bệnh nhân từng lớp trong ±20% tương đối.
-- Một bệnh nhân đóng góp tối đa 35% số đoạn của một lớp trong mỗi holdout.
-- Bệnh nhân vượt trần số đoạn của một lớp ở holdout được giữ trong train. Đây là giới hạn chọn mẫu có chủ đích:
-  đánh giá chưa đại diện mọi độ dài bản ghi/bệnh nhân; cần kiểm tra độ nhạy qua CV và báo phân bố thực tế.
-- Bộ giải có ngân sách cố định 60 giây; không tự nới ràng buộc nếu bất khả thi. Thư viện và checksum lưu trong manifest.
+Một bệnh nhân nguyên vẹn thuộc đúng một tập; kiểm tra thêm EEG ID và spectrogram ID.
+Mỗi holdout 10% số bệnh nhân và khoảng 9,95–10,05% số đoạn. Các ràng buộc được ghi trước khi giải:
+
+- Lượng mỗi lớp hard, soft mass, nhóm số phiếu/đồng thuận toàn cục trong ±2% tương đối
+  quanh lượng mục tiêu 10%; số bệnh nhân mỗi lớp trong ±40% tương đối; top-1 không vượt 35% số đoạn của lớp.
+- Bổ sung **trong từng lớp**: tỷ lệ ≥10 phiếu và ba nhóm max(q) (<0.6, 0.6–0.9, ≥0.9) lệch tối đa
+  2 điểm phần trăm so với toàn bộ lớp. Đây là tỷ lệ trên đoạn, không giả định các đoạn độc lập.
+- Cân số bệnh nhân trong các nhóm số đoạn 1–8, 9–19, 20–47, 48–100, 101–250, >250,
+  với sai số ±25% tương đối quanh lượng mục tiêu (có floor/ceil cho nhóm nhỏ).
+- Soft targets trung bình **trong từng lớp** lệch tối đa 2,5 điểm phần trăm so với toàn lớp;
+  agreement trung bình toàn tập lệch tối đa 0,5 điểm phần trăm.
+- Tăng mức phân tán của mỗi lớp: N hiệu dụng theo trọng số đoạn = (sum n_i)^2 / sum n_i^2 ≥10
+  trong mỗi holdout HMS; fixture nhỏ dùng min(10, một nửa số bệnh nhân mục tiêu của lớp).
+  Đây là chỉ số tập trung trọng số, không phải chứng minh có đúng bấy nhiêu quan sát độc lập.
+
+Thiết kế được thắt lại sau yêu cầu so sánh từng cặp tập; các thử nghiệm chỉ dùng metadata.
+Các ràng buộc phụ về số bệnh nhân/lớp và nhóm độ dài được nới so với thử nghiệm ban đầu để ưu tiên
+phân phối hard/soft/annotation trong từng lớp; vẫn giữ độc lập bệnh nhân, trần tập trung và N hiệu dụng ≥10.
+Solver MILP tuần tự test rồi validation, seed 42, warm start metadata và dừng ở nghiệm khả thi đầu tiên.
+Không dùng điểm model hoặc đặc trưng tín hiệu để chọn mapping. Ngân sách 240 giây mỗi holdout;
+các lần thử chưa có nghiệm và lần sửa cách giải được ghi trong báo cáo, không coi timeout là chứng minh bất khả thi.
+Thành viên **không chạy lại solver**, chỉ nạp mapping/checksum nhúng trong notebook.
 
 | Phần | Mẫu | Bệnh nhân | Tỷ lệ |
 |---|---:|---:|---:|
-| Train | 85.440 | 1.560 | 80% |
-| Validation | 10.680 | 195 | 10% |
-| Test nội bộ | 10.680 | 195 | 10% |
+| Train | 85.410 | 1.560 | 79,972% |
+| Validation | 10.733 | 195 | 10,050% |
+| Test nội bộ | 10.657 | 195 | 9,978% |
 
-Fold 0 = test, fold 1 = validation. Trong train, SGKF8 gán fold 2–9 để tương thích train/final loader;
-đây là nhãn lưu trữ bên trong train, không có tám kết quả CV đã chạy. Cả năm người dùng mapping nhúng sẵn.
-Validation chọn checkpoint; test chỉ mở sau khi chốt cả năm cấu hình. Phân phối gần nhau không bảo đảm loss val giảm.
+Các bảng audit trong notebook và reports/split_distribution_20261203/ báo số thực tế cho từng tập,
+bao gồm so sánh từng cặp train–val, train–test, val–test. Đã đọc toàn bộ 106.800 cửa sổ để kiểm tra
+48 đặc trưng mô tả và hash nội dung; không chấm backbone trên test trong quá trình kiểm chứng.
+Phân phối tín hiệu vẫn có thể khác ở những nhóm bệnh nhân nhỏ. Không suy từ histogram nhãn đẹp ra P(X,Y) giống hệt nhau.
+Bệnh nhân vượt trần số đoạn của lớp bị giữ trong train, nên test không đại diện mọi độ dài bản ghi cực lớn.
 
-V4 là lần sửa thiết kế có ghi lý do, không chọn mapping theo điểm validation/Kaggle. Mọi model v4 khởi tạo mới.
-Checkpoint v3 đã nhìn thấy một phần bệnh nhân test v4, chỉ dùng với notebook v3 lưu ở notebooks/archive/.
-Nếu đủ GPU, đánh giá thêm nhiều fold theo bệnh nhân trong pool 90% phát triển để đo độ nhạy; báo cả độ dao động.
+Fold 0=test, fold 1=validation. Fold 2–9 chỉ là SGKF8 bên trong train để tương thích loader, không phải tám kết quả CV.
+Validation chọn checkpoint; test chỉ mở sau khi chốt cả năm cấu hình. V5 phải train mới từ đầu vì checkpoint v3/v4
+đã nhìn thấy một phần bệnh nhân test v5. Nếu đủ GPU, thêm CV theo bệnh nhân trong pool 90% phát triển và báo biến thiên.
+Matching các thống kê đã kiểm tra không bảo đảm validation loss giảm hay loại trừ mọi nguồn domain shift chưa đo được.
 ''')
 code(inline_module("shared_protocol"))
 code("OFFICIAL_MANIFEST = " + repr(OFFICIAL["manifest"] if OFFICIAL else None) + "\n" +
@@ -252,6 +270,11 @@ audit.to_csv(OUT_DIR / "split_audit.csv", index=False)
 coverage = patient_coverage_audit(frame)
 coverage.to_csv(OUT_DIR / "patient_coverage_audit.csv",index=False)
 display(coverage)
+pairwise = pairwise_distribution_audit(frame)
+pairwise.to_csv(OUT_DIR / "pairwise_design_acceptance.csv",index=False)
+display(pairwise)
+assert pairwise.within_design_tolerance.all(), "Các tập chưa đạt ngưỡng cân bằng metadata chung"
+print("PASS các ngưỡng metadata từng cặp; không phải bằng chứng toàn bộ P(X,Y) giống hệt nhau")
 display(audit)
 display(frame.groupby(["split","patient_id"]).size().groupby(level=0).describe())
 display(frame.groupby("split")[["spectrogram_label_offset_seconds"]].describe())
@@ -507,6 +530,23 @@ display(status)
 
 notebook = {"cells":cells,"metadata":{"kernelspec":{"display_name":"Python 3","language":"python","name":"python3"},
              "language_info":{"name":"python","version":"3.11"}},"nbformat":4,"nbformat_minor":5}
+if OFFICIAL is None:
+    raise FileNotFoundError("Freeze and audit the v5 bundle before building release notebooks")
+release_audit = __import__("csv").DictReader((OFFICIAL_DIR/"split_audit.csv").open(encoding="utf-8"))
+release_rows = {r["split"]: r for r in release_audit}
+for cell in cells:
+    if cell["cell_type"] != "markdown":
+        continue
+    text = "".join(cell["source"])
+    for role,title,old in (("train","Train","85.440"),("val","Validation","10.680"),("test","Test nội bộ","10.680")):
+        r = release_rows[role]
+        actual = f"{int(r['rows']):,}".replace(",", ".")
+        patients = f"{int(r['patients']):,}".replace(",", ".")
+        if f"| {title} |" in text:
+            import re
+            text = re.sub(r"\| "+title+r" \|[^\n]+",f"| {title} | {actual} | {patients} | {100*float(r['row_fraction']):.3f}% |",text)
+    cell["source"] = text.splitlines(True)
+
 for i, cell in enumerate(cells):
     cell["id"] = f"shared-{i:03d}"
 out = ROOT/"notebooks"/"00_shared_hms_pipeline.ipynb"

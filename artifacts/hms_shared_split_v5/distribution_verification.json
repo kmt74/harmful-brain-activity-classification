@@ -1,0 +1,45 @@
+{
+  "date": "2026-12-03",
+  "metadata_sha256": "27760de7da7a84faf3fd7e858ca8beb318952e4e9998c464ad8073a2fdc2d566",
+  "splits": [
+    {
+      "version": "v3",
+      "mapping_sha256": "e07d3d907e5780b82e65096f855a94a9573b9aa2d6e9a6e56bce8a37ddf10fd5",
+      "rows": 106800,
+      "patients": 1950,
+      "id_leakage": false,
+      "test_model_evaluated": false
+    },
+    {
+      "version": "v4",
+      "mapping_sha256": "e5ab44e0c0a932da6853a6705fd2a3c726588f9f173ad8465ad6f20152c081e1",
+      "rows": 106800,
+      "patients": 1950,
+      "id_leakage": false,
+      "test_model_evaluated": false
+    },
+    {
+      "version": "v5",
+      "mapping_sha256": "097411c9163abb124ac8257d9955e3c895ba97d469c08ade2f1d84f6f082eb0c",
+      "rows": 106800,
+      "patients": 1950,
+      "id_leakage": false,
+      "test_model_evaluated": false
+    }
+  ],
+  "signal_audited": true,
+  "model_test_evaluated": false,
+  "model_selection": "No backbone or split selected using test scores; diagnostic heads fit only train/validation",
+  "ks_interpretation": "Descriptive CDF distance only. No IID segment-level p-values are reported because windows cluster by patient.",
+  "caution": "Matching marginals or small diagnostic AUC cannot prove equality of all joint distributions or ensure CNN generalization",
+  "only_current_split": [
+    {
+      "version": "v5",
+      "mapping_sha256": "097411c9163abb124ac8257d9955e3c895ba97d469c08ade2f1d84f6f082eb0c",
+      "rows": 106800,
+      "patients": 1950,
+      "id_leakage": false,
+      "test_model_evaluated": false
+    }
+  ]
+}

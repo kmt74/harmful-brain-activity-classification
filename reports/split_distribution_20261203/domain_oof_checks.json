@@ -1,0 +1,80 @@
+[
+  {
+    "version": "v3",
+    "model": "linear",
+    "task": "predict_validation_membership_from_patient_signal_medians",
+    "patient_oof_auc": 0.5048409359583138,
+    "conditional_bootstrap_auc_ci95": [
+      0.46031392154036255,
+      0.5489923402904587
+    ],
+    "patients": 1755,
+    "test_used": false,
+    "note": "Fixed OOF predictions; CI resamples patients without refitting; AUC near .5 does not prove equal distributions"
+  },
+  {
+    "version": "v3",
+    "model": "nonlinear",
+    "task": "predict_validation_membership_from_patient_signal_medians",
+    "patient_oof_auc": 0.5244391316694955,
+    "conditional_bootstrap_auc_ci95": [
+      0.4810555341406956,
+      0.5682058053021755
+    ],
+    "patients": 1755,
+    "test_used": false,
+    "note": "Fixed OOF predictions; CI resamples patients without refitting; AUC near .5 does not prove equal distributions"
+  },
+  {
+    "version": "v4",
+    "model": "linear",
+    "task": "predict_validation_membership_from_patient_signal_medians",
+    "patient_oof_auc": 0.47784023668639053,
+    "conditional_bootstrap_auc_ci95": [
+      0.43499232381229924,
+      0.520871091363679
+    ],
+    "patients": 1755,
+    "test_used": false,
+    "note": "Fixed OOF predictions; CI resamples patients without refitting; AUC near .5 does not prove equal distributions"
+  },
+  {
+    "version": "v4",
+    "model": "nonlinear",
+    "task": "predict_validation_membership_from_patient_signal_medians",
+    "patient_oof_auc": 0.4641091387245233,
+    "conditional_bootstrap_auc_ci95": [
+      0.4251626722617065,
+      0.5047362104876335
+    ],
+    "patients": 1755,
+    "test_used": false,
+    "note": "Fixed OOF predictions; CI resamples patients without refitting; AUC near .5 does not prove equal distributions"
+  },
+  {
+    "version": "v5",
+    "model": "linear",
+    "task": "predict_validation_membership_from_patient_signal_medians",
+    "patient_oof_auc": 0.4624095989480605,
+    "conditional_bootstrap_auc_ci95": [
+      0.4204666758551634,
+      0.5068336639315293
+    ],
+    "patients": 1755,
+    "test_used": false,
+    "note": "Fixed OOF predictions; CI resamples patients without refitting; AUC near .5 does not prove equal distributions"
+  },
+  {
+    "version": "v5",
+    "model": "nonlinear",
+    "task": "predict_validation_membership_from_patient_signal_medians",
+    "patient_oof_auc": 0.4937015121630506,
+    "conditional_bootstrap_auc_ci95": [
+      0.44861928214583097,
+      0.5349562911310844
+    ],
+    "patients": 1755,
+    "test_used": false,
+    "note": "Fixed OOF predictions; CI resamples patients without refitting; AUC near .5 does not prove equal distributions"
+  }
+]

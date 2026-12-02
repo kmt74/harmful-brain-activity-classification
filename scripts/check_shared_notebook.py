@@ -44,7 +44,7 @@ def main():
     nbformat.write(notebook,out/"00_shared_hms_pipeline.executed.ipynb")
     errors=[o for c in notebook.cells if c.cell_type=="code" for o in c.outputs if o.output_type=="error"]
     assert not errors
-    outputs=out/"runs/hms_shared_outputs_v4"
+    outputs=out/"runs/hms_shared_outputs_v5"
     for filename in ("split_audit.csv","signal_quality_status.json","metrics_prior_val.json",
                      "split_distributions.png","train_spectrogram_example.png","evaluation_status.json"):
         assert (outputs/filename).is_file(),filename

@@ -1,0 +1,35 @@
+{
+  "scope": "all_windows",
+  "rows": 106800,
+  "files": 11138,
+  "metadata_sha256": "27760de7da7a84faf3fd7e858ca8beb318952e4e9998c464ad8073a2fdc2d566",
+  "feature_file_sha256": "3f890cbd9d266427b8f7c5d5df2723a2a1ff74a1f4ce51eca652f9947c2b1bb4",
+  "extractor_sha256": "5d893b89f35d0d5adc34ba982f733c5011e163be9cc8f767a0c75a5d8663d10e",
+  "seconds": 1005.03,
+  "preprocess": "shared v4 unchanged",
+  "bands_hz": [
+    [
+      "delta",
+      0.5,
+      4.0
+    ],
+    [
+      "theta",
+      4.0,
+      8.0
+    ],
+    [
+      "alpha",
+      8.0,
+      13.0
+    ],
+    [
+      "beta_low",
+      13.0,
+      20.01
+    ]
+  ],
+  "workers": 4,
+  "feature_dimensions": 48,
+  "test_model_evaluated": false
+}

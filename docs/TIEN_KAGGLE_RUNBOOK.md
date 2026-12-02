@@ -1,7 +1,7 @@
-# Tiến chạy Small CNN trên Kaggle — v4
+# Tiến chạy Small CNN trên Kaggle — v5
 
-**Bước tiếp theo:** [kế hoạch v4](NEXT_STEPS_V4.md). Giữ output v3 với notebook archive; v4 train mới từ đầu.
-Để nộp lấy điểm test ẩn, dùng [02_tien_kaggle_inference.ipynb](../notebooks/02_tien_kaggle_inference.ipynb) sau khi có trọng số đã train xong. Notebook inference hỗ trợ cả v3/v4 và không tự gửi bài.
+**Bước tiếp theo:** [kế hoạch v5](NEXT_STEPS_V5.md). Giữ output v3/v4 với notebook archive; v5 train mới từ đầu.
+Để nộp lấy điểm test ẩn, dùng [02_tien_kaggle_inference.ipynb](../notebooks/02_tien_kaggle_inference.ipynb) sau khi có trọng số đã train xong. Notebook inference hỗ trợ cả v3/v4/v5 và không tự gửi bài.
 
 
 Dùng [01_tien_small_cnn.ipynb](../notebooks/01_tien_small_cnn.ipynb). Notebook độc lập, đã có model và train loop; không cần clone repo hoặc cài timm.
@@ -10,15 +10,15 @@ Dùng [01_tien_small_cnn.ipynb](../notebooks/01_tien_small_cnn.ipynb). Notebook 
 2. Add Input competition **HMS – Harmful Brain Activity Classification**. Cần thấy `train.csv` và `train_spectrograms/`. Nếu chưa có quyền, làm theo [hướng dẫn dữ liệu](KAGGLE_SETUP.md), chấp nhận rules bằng tài khoản của mình. Không upload ZIP 19 GB.
 3. Chọn GPU trong Settings / Session options. Giữ mặc định `RUN_TRAIN=True`, `DEMO_MODE=False`, `CREATE_SPLIT=False`, `RUN_FINAL=False`, `UNLOCK_TEST=False`.
 4. Save Version và chạy toàn bộ cell. Notebook tự khôi phục mapping chung, kiểm tra dữ liệu, chạy thử forward/backward rồi train tối đa 15 epoch; early stopping patience 4 theo KL validation.
-5. Khi hoàn tất, tải `/kaggle/working/tien_small_cnn_v4/tien_small_cnn_outputs.zip` trong Output. Gửi ZIP và URL/version notebook cho nhóm.
+5. Khi hoàn tất, tải `/kaggle/working/tien_small_cnn_v5/tien_small_cnn_outputs.zip` trong Output. Gửi ZIP và URL/version notebook cho nhóm.
 
-Model gồm ba khối Conv 16/32/64 + GroupNorm + ReLU + MaxPool, global average pooling và Linear 6 logits: **24.230 tham số**, khởi tạo ngẫu nhiên. Dùng cùng split, preprocessing, KL loss và AdamW với các thành viên khác. Train 85.440 mẫu, validation 10.680, test 10.680; tách theo bệnh nhân. Chưa có điểm HMS được điền sẵn.
+Model gồm ba khối Conv 16/32/64 + GroupNorm + ReLU + MaxPool, global average pooling và Linear 6 logits: **24.230 tham số**, khởi tạo ngẫu nhiên. Dùng cùng split, preprocessing, KL loss và AdamW với các thành viên khác. Train 85.410 mẫu, validation 10.733, test 10.657; tách theo bệnh nhân. Chưa có điểm HMS được điền sẵn.
 
 Cell cuối xuất `results_summary.csv`, `TIEN_RUN_REPORT.md`, KL, macro-F1, balanced accuracy, metric từng lớp, confusion matrix và learning curve. ZIP kèm cấu hình, code model, `best.pt`, `last.pt`, history và validation predictions. Đây là đánh giá validation; test vẫn khóa đến khi nhóm chốt cả năm model.
 
 ## Log và trọng số được lưu
 
-Trong thư mục run `small_cnn_seed42_v4_development/`:
+Trong thư mục run `small_cnn_seed42_v5_development/`:
 
 | File | Nội dung |
 |---|---|
@@ -40,19 +40,19 @@ ZIP còn có `small_cnn.py`, `reload_weights.py`, `preprocessing.json`, hướng
 
 Sau mỗi epoch hoàn tất, notebook lưu `last.pt` gồm model, optimizer và trạng thái ngẫu nhiên. Nếu ngắt giữa epoch, epoch đó sẽ chạy lại từ checkpoint trước. Cần lưu được output của phiên trước; nếu chưa hoàn tất epoch đầu thì chưa có checkpoint để tiếp tục.
 
-Trong phiên mới, Add Input output của phiên cũ. Đặt `RESTORE_RUN_DIR = Path("/kaggle/input/<output-cu>/.../small_cnn_seed42_v4_development")`, trỏ đúng thư mục có `last.pt`, giữ nguyên cấu hình rồi Run All. Checkpoint được sao chép sang thư mục working và đối chiếu model/seed/protocol/checksum trước khi chạy tiếp. Khi cùng run đã hoàn tất, notebook nạp lại checkpoint tốt nhất và xuất báo cáo. Muốn chạy lại từ đầu, đổi `RUN_TAG`, chẳng hạn `"v2"`; giữ toàn bộ run để báo cáo, không chọn run bằng điểm test.
+Trong phiên mới, Add Input output của phiên cũ. Đặt `RESTORE_RUN_DIR = Path("/kaggle/input/<output-cu>/.../small_cnn_seed42_v5_development")`, trỏ đúng thư mục có `last.pt`, giữ nguyên cấu hình rồi Run All. Checkpoint được sao chép sang thư mục working và đối chiếu model/seed/protocol/checksum trước khi chạy tiếp. Khi cùng run đã hoàn tất, notebook nạp lại checkpoint tốt nhất và xuất báo cáo. Muốn chạy lại từ đầu, đổi `RUN_TAG`, chẳng hạn `"v2"`; giữ toàn bộ run để báo cáo, không chọn run bằng điểm test.
 
 Checkpoint được ghi qua tệp tạm rồi thay tên. Nếu phiên bị dừng cưỡng bức khi manifest chưa được cập nhật, trạng thái `running` cho phép khôi phục từ `last.pt` atomic và kiểm tra cấu hình nhúng trong checkpoint. Sự kiện này được ghi vào log. Trọng số tốt nhất/history/CSV được khôi phục từ cùng checkpoint để tránh lẫn tệp của một epoch đang ghi dở. Resume đã kiểm tra khớp trên CPU; khả năng lặp lại số học trên GPU còn phụ thuộc GPU, CUDA và phiên bản thư viện, nên cần giữ lại `config.json` của mọi phiên.
 
 ## Chỉ nạp lại để đánh giá, không train
 
-Add Input output cũ, đặt `RUN_TRAIN=False` và `RELOAD_RUN_DIR=Path("/kaggle/input/<output-cu>/.../small_cnn_seed42_v4_development")`. Giữ đúng seed, model và split; Run All. Chế độ này cần `best.pt`, `config.json`, `history.csv`, `predictions_val.csv` cùng manifest nếu có; không cần optimizer/`last.pt` để nạp trọng số. Notebook so lại toàn bộ validation và xuất báo cáo/ZIP mới. Test vẫn khóa. Có thể đặt `REQUIRE_GPU=False` để kiểm tra lại trên CPU, sẽ chậm hơn.
+Add Input output cũ, đặt `RUN_TRAIN=False` và `RELOAD_RUN_DIR=Path("/kaggle/input/<output-cu>/.../small_cnn_seed42_v5_development")`. Giữ đúng seed, model và split; Run All. Chế độ này cần `best.pt`, `config.json`, `history.csv`, `predictions_val.csv` cùng manifest nếu có; không cần optimizer/`last.pt` để nạp trọng số. Notebook so lại toàn bộ validation và xuất báo cáo/ZIP mới. Test vẫn khóa. Có thể đặt `REQUIRE_GPU=False` để kiểm tra lại trên CPU, sẽ chậm hơn.
 
 Sau khi giải nén ZIP, có thể nạp model độc lập bằng:
 
 ```bash
-python reload_weights.py --run-dir small_cnn_seed42_v4_development
-python reload_weights.py --run-dir small_cnn_seed42_v4_development --tensor inputs.pt --output probabilities.csv
+python reload_weights.py --run-dir small_cnn_seed42_v5_development
+python reload_weights.py --run-dir small_cnn_seed42_v5_development --tensor inputs.pt --output probabilities.csv
 ```
 
 `inputs.pt` phải là Tensor float32 `(B,4,100,300)` đã qua đúng preprocessing chung, không phải Parquet hoặc tín hiệu thô. Script nạp `best.pt` với `weights_only=True`, kiểm tra kiến trúc/checksum và đặt `eval()`/`no_grad()`; không cập nhật trọng số. Với HMS thô, dùng chế độ `RELOAD_RUN_DIR` của notebook để giữ nguyên preprocessing. CPU là mặc định của script; thêm `--device cuda` nếu cần.

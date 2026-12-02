@@ -1,8 +1,9 @@
 # Notebooks của nhóm
 
-Bản hiện hành dùng split **v4**. [Kế hoạch tiếp theo](../docs/NEXT_STEPS_V4.md).
-[02_tien_kaggle_inference.ipynb](02_tien_kaggle_inference.ipynb) chỉ nạp model và xuất submission Kaggle; hỗ trợ Small CNN v3/v4.
-[Archive v3](archive/README.md) để giữ khả năng resume run cũ; v4 train mới.
+Đã kiểm chứng phân phối bằng [bảng và thí nghiệm ngày 03/12](../reports/split_distribution_20261203/REPORT_VI.md).
+Bản hiện hành dùng split **v5**. [Kế hoạch tiếp theo](../docs/NEXT_STEPS_V5.md).
+[02_tien_kaggle_inference.ipynb](02_tien_kaggle_inference.ipynb) chỉ nạp model và xuất submission Kaggle; hỗ trợ Small CNN v3/v4/v5.
+[Archive v3/v4](archive/README.md) để giữ khả năng resume run cũ; v5 train mới.
 
 **Notebook của Tiến đã sẵn sàng chạy:** [01_tien_small_cnn.ipynb](01_tien_small_cnn.ipynb).
 Small CNN 24.230 tham số, train/resume và xuất đánh giá validation ở cell cuối; dùng nguyên split/preprocessing/loss chung.
@@ -12,7 +13,7 @@ Xem [hướng dẫn Kaggle và bàn giao output](../docs/TIEN_KAGGLE_RUNBOOK.md)
 
 Mở [00_shared_hms_pipeline.ipynb](00_shared_hms_pipeline.ipynb) cho yêu cầu năm thành viên chạy năm backbone.
 Notebook độc lập với repo, chứa mapping/manifest, audit, preprocessing, DataLoader, KL và train/final/test loop.
-Split v4 từ dữ liệu thật và SHA-256 đã nhúng vào notebook; thành viên giữ `CREATE_SPLIT=False`, chỉ thêm competition HMS.
+Split v5 từ dữ liệu thật và SHA-256 đã nhúng vào notebook; thành viên giữ `CREATE_SPLIT=False`, chỉ thêm competition HMS.
 Xem [hướng dẫn join competition, Add Input và lưu output](../docs/KAGGLE_SETUP.md).
 `build_model()` là phần việc của mỗi người. Kèm audit/split thật, không kèm EEG/spectrogram hay kết quả train model.
 
