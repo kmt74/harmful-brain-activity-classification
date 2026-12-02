@@ -115,6 +115,7 @@ md('''
    Không cần gắn dataset split riêng hoặc chia lại; chỉ cần gắn dữ liệu HMS gốc.
    Bản tương đương trong repo ở `artifacts/hms_shared_split_v5/`. Không chép Parquet thành ba bộ train/val/test.
 5. Chạy các cell audit/loader/loss; triển khai `build_model` theo mục 10. Bật `RUN_TRAIN` khi sẵn sàng.
+   Muốn chỉ kiểm tra dữ liệu, giữ `RUN_TRAIN=False`, `RUN_FINAL=False`: không tạo/chạy backbone hoặc optimizer.
 6. Test chỉ dùng sau khi khóa cả bảng. Fit mới trên folds 1–9 (90% dữ liệu), số epoch lấy từ lần development đã chốt;
    không early stopping trên test. Không dùng test Kaggle thiếu nhãn để tính điểm nội bộ.
 
@@ -263,6 +264,15 @@ Các bảng dùng toàn bộ metadata chỉ để kiểm kê giao thức. Hình 
 Không cần “cân bằng tuyệt đối” số mẫu sáu lớp giữa các tập: giữ gần phân bố gốc giúp đánh giá khách quan hơn.
 Không undersample/oversample trước chia; bảng chính dùng toàn bộ dòng hợp lệ, shuffle train, không sampler cân lớp.
 Phân bố phiếu trung bình theo đoạn khác tỷ lệ tổng phiếu toàn tập; notebook báo cả hai để tránh nhầm.
+
+**Kiểm tra bổ sung 03/12/2026, không train model:** 106.800 mẫu không trùng ID bệnh nhân/EEG/spectrogram
+giữa ba tập; 63 tiêu chí metadata đều đạt. Chênh nhãn cứng/nhãn mềm lớn nhất giữa hai tập là 0,6306/0,5386
+điểm phần trăm. Cache toàn bộ dữ liệu không có exact-window hash trùng qua tập. Đây là kết quả kiểm chứng
+nguồn dữ liệu lúc phát hành, không phải kết quả quét toàn bộ tín hiệu trong phiên Kaggle của bạn.
+
+**Vẫn còn lệch tín hiệu:** 48 đặc trưng × toàn bộ/sáu lớp × ba cặp × hai đơn vị (đoạn/trung vị bệnh nhân)
+cho 2.016 so sánh, |SMD| lớn nhất 0,7155. Không thể khẳng định ba tập cùng phân phối hoàn toàn hoặc cam kết
+validation loss sẽ giảm. Không chọn lại split dựa trên điểm model. Log KL cũ được gửi là v3, không phải v5.
 ''')
 code('''
 audit = split_audit(frame)
@@ -301,6 +311,25 @@ fig.savefig(OUT_DIR / "split_distributions.png", dpi=150)
 plt.show()
 plt.close(fig)
 ''')
+md('''
+### Kiểm tra dữ liệu trước khi train — không chạy model
+
+Cell dưới đọc lại 64 cửa sổ train/validation đã công bố, kiểm tra nguồn tín hiệu bằng hash thô, shape,
+giá trị hữu hạn, mask và nhãn theo `label_id`; đồng thời kiểm tra ID, 63 tiêu chí metadata và công thức KL.
+Không đọc tín hiệu test, không tạo model, optimizer hay cập nhật trọng số.
+
+Hash chuẩn hóa được ghi để đối chiếu; khác biệt số học giữa CPU/NumPy có thể làm hash chuẩn hóa khác dù
+nguồn tín hiệu đúng, nên hash thô mới là điều kiện dừng. Kiểm tra này không thay audit toàn bộ tín hiệu.
+Tệp `data_preflight.json` và `preflight_*_checks.csv` được lưu cùng output để nhóm đối chiếu.
+''')
+code(inline_module("data_checks"))
+code("PUBLISHED_PREFLIGHT_WINDOWS = " + repr(json.loads(
+    (OFFICIAL_DIR/"preflight_windows.json").read_text(encoding="utf-8"))) + "\n" + '''
+preflight_summary = data_preflight(frame, SPEC_DIR, OUT_DIR,
+    expected_windows=None if DEMO_MODE else PUBLISHED_PREFLIGHT_WINDOWS)
+display(preflight_summary)
+print("PASS kiểm tra dữ liệu/loss; không phải điểm model hoặc bằng chứng mọi phân phối giống nhau")
+''', "data-preflight")
 md('''
 ## 7. Audit chất lượng tín hiệu và hình minh họa
 
@@ -363,7 +392,10 @@ assert batch["inputs"].shape[1:] == (4,100,300)
 assert torch.isfinite(batch["inputs"]).all()
 assert torch.allclose(batch["target_probs"].sum(dim=1),torch.ones(len(batch["label_id"])),atol=1e-5)
 print({k:tuple(v.shape) for k,v in batch.items()})
-print(loss_smoke_test())
+if RUN_TRAIN:
+    print(loss_smoke_test())  # gradient trên logits cố định, không cập nhật model
+else:
+    print("KL formula error:", preflight_summary["loss_formula_absolute_error"])
 ''')
 md('''
 ## 9. Prior baseline không học từ tín hiệu
@@ -393,6 +425,10 @@ Với timm, giao diện thường là `timm.create_model(MODEL_NAME, pretrained=
 phải kiểm tra forward trước, notebook không cam kết các phiên bản thư viện đều hỗ trợ mọi tên.
 
 Train loop dưới đây dùng chung KL, optimizer, clip gradient, seed, epoch và lưu checkpoint.
+`train_kl` là loss online qua các batch có trọng số đang thay đổi; `val_kl` đo tại checkpoint cuối epoch.
+Không coi chênh lệch hai số là phép so sánh train/validation tại cùng checkpoint. Validation tăng có thể
+phản ánh overfitting hoặc chênh lệch chưa đo; chỉ đường loss không đủ kết luận split sai. Dùng `best.pt`
+theo KL validation thấp nhất, không mặc định dùng trọng số epoch cuối.
 Bản cơ sở dùng float32; nếu chuyển AMP phải chuyển đồng bộ và ghi phiên bản/cấu hình cho cả nhóm.
 Chưa bật train trước khi model được viết và audit toàn tập đã hoàn tất. Không lấy số smoke test làm kết quả thực nghiệm.
 ''')

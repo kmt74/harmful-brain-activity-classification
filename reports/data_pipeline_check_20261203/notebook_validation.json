@@ -1,0 +1,51 @@
+{
+  "status": "PASS",
+  "mode": "real_data_checks_only",
+  "model_construction_blocked_in_qa": true,
+  "optimizer_construction_blocked_in_qa": true,
+  "wrong_source_hash_rejected": true,
+  "model_training": false,
+  "model_test_evaluation": false,
+  "notebooks": [
+    {
+      "file": "00_shared_hms_pipeline.ipynb",
+      "sha256": "93281414f2bbc13c828e1a770aa2e149623159e37dc809ef2749924f83f0f6ea",
+      "cells": 33,
+      "code_cells": 19,
+      "preflight": {
+        "status": "PASS",
+        "scope": "metadata_all_rows;bounded_train_val_signal_checks",
+        "rows": 106800,
+        "metadata_criteria_passed": 63,
+        "fresh_windows_checked": 64,
+        "published_raw_hashes_verified": true,
+        "normalized_hash_matches": 64,
+        "loss_formula_absolute_error": 4.8332954083463164e-08,
+        "model_executed": false,
+        "test_signals_loaded": false,
+        "synthetic": false,
+        "limit": "Passing metadata tolerances and sampled windows does not prove identical joint distributions."
+      }
+    },
+    {
+      "file": "01_tien_small_cnn.ipynb",
+      "sha256": "be1a303eb71065a3b7b948618856d3a84ef778a7b264a764a7ba5420f2caacc1",
+      "cells": 33,
+      "code_cells": 19,
+      "preflight": {
+        "status": "PASS",
+        "scope": "metadata_all_rows;bounded_train_val_signal_checks",
+        "rows": 106800,
+        "metadata_criteria_passed": 63,
+        "fresh_windows_checked": 64,
+        "published_raw_hashes_verified": true,
+        "normalized_hash_matches": 64,
+        "loss_formula_absolute_error": 4.8332954083463164e-08,
+        "model_executed": false,
+        "test_signals_loaded": false,
+        "synthetic": false,
+        "limit": "Passing metadata tolerances and sampled windows does not prove identical joint distributions."
+      }
+    }
+  ]
+}

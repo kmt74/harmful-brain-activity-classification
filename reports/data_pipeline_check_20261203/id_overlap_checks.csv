@@ -1,0 +1,13 @@
+comparison,key,overlap
+train_vs_val,label_id,0
+train_vs_val,patient_id,0
+train_vs_val,eeg_id,0
+train_vs_val,spectrogram_id,0
+train_vs_test,label_id,0
+train_vs_test,patient_id,0
+train_vs_test,eeg_id,0
+train_vs_test,spectrogram_id,0
+val_vs_test,label_id,0
+val_vs_test,patient_id,0
+val_vs_test,eeg_id,0
+val_vs_test,spectrogram_id,0

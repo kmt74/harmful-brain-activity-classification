@@ -86,9 +86,13 @@ PROGRESS_EVERY = 200
         put(cell, '''
         ## 10. Small CNN và huấn luyện
 
-        Model bên dưới đã hoàn chỉnh. Cell kiểm tra một batch thật qua forward/loss/backward trước khi train,
+        Model bên dưới đã hoàn chỉnh. Khi `RUN_TRAIN=True`, cell kiểm tra một batch thật qua forward/loss/backward trước khi train,
         rồi khởi tạo mới bằng seed chung. Train folds 2–9; validation fold 1; không tạo test loader.
+        Đặt `RUN_TRAIN=False`, giữ `RELOAD_RUN_DIR=None`, `RUN_FINAL=False` để chỉ kiểm tra dữ liệu/loss;
+        chế độ này không tạo/chạy Small CNN, không tạo optimizer hay cập nhật trọng số.
         Chọn checkpoint theo KL validation thấp nhất; không so training KL với accuracy hoặc loss baseline khác.
+        `train_kl` là trung bình online khi trọng số thay đổi; `val_kl` được đo ở cuối epoch. Không kết luận split sai
+        chỉ từ chênh lệch này. Luôn dùng `best.pt` theo KL validation, không mặc định trọng số epoch cuối.
 
         Sau mỗi epoch có best.pt, last.pt, config.json, history.csv; checkpoint tốt nhất kèm dự đoán validation.
         run.log lưu stdout/stderr và traceback; events.jsonl lưu sự kiện/batch/epoch/resume;
@@ -110,17 +114,25 @@ if RUN_TRAIN and REQUIRE_GPU and not torch.cuda.is_available():
     raise RuntimeError("Bật GPU trong Kaggle Session options / Settings trước khi train")
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 seed_everything(SEED)
-probe = build_model().to(device)
-probe_inputs = batch["inputs"][:2].to(device)
-probe_targets = batch["target_probs"][:2].to(device)
-probe_logits = probe(probe_inputs)
-assert probe_logits.shape == (len(probe_inputs),6) and torch.isfinite(probe_logits).all()
-probe_loss = kl_loss(probe_logits,probe_targets)
-probe_loss.backward()
-assert all(torch.isfinite(p.grad).all() for p in probe.parameters() if p.grad is not None)
 model_spec = {"member":"Tiến","model":"small_cnn","channels":[16,32,64],"normalization":"GroupNorm(4)",
-              "parameters":sum(p.numel() for p in probe.parameters()),"pretrained":False,
+              "parameters":None,"expected_parameters":24230,"model_constructed":False,"pretrained":False,
               "input_shape":[4,100,300],"output":"six logits","precision":"float32"}
+if RUN_TRAIN or RELOAD_RUN_DIR is not None:
+    probe = build_model().to(device)
+    model_spec.update(parameters=sum(p.numel() for p in probe.parameters()),model_constructed=True)
+    if RUN_TRAIN:
+        probe_inputs = batch["inputs"][:2].to(device)
+        probe_targets = batch["target_probs"][:2].to(device)
+        probe_logits = probe(probe_inputs)
+        assert probe_logits.shape == (len(probe_inputs),6) and torch.isfinite(probe_logits).all()
+        probe_loss = kl_loss(probe_logits,probe_targets)
+        probe_loss.backward()
+        assert all(torch.isfinite(p.grad).all() for p in probe.parameters() if p.grad is not None)
+        print("PASS: forward/loss/backward",model_spec)
+        del probe_inputs,probe_targets,probe_logits,probe_loss
+    del probe
+else:
+    print("CHECK ONLY: không tạo/chạy Small CNN hoặc optimizer; xem data_preflight.json")
 (OUT_DIR/"model_spec.json").write_text(json.dumps(model_spec,indent=2,ensure_ascii=False),encoding="utf-8")
 (OUT_DIR/"small_cnn.py").write_text(MODEL_SOURCE_TEXT,encoding="utf-8")
 (OUT_DIR/"reload_weights.py").write_text(RELOAD_SOURCE_TEXT,encoding="utf-8")
@@ -130,8 +142,6 @@ reproducibility = OUT_DIR/"reproducibility"
 reproducibility.mkdir(exist_ok=True)
 for name in ("train_folds.csv","split_manifest.json"):
     copy2(SPLIT_DIR/name,reproducibility/name)
-print("PASS: forward/loss/backward",model_spec)
-del probe,probe_inputs,probe_targets,probe_logits,probe_loss
 if torch.cuda.is_available():
     torch.cuda.empty_cache()
 
@@ -173,7 +183,7 @@ if RUN_TRAIN:
 elif RELOAD_RUN_DIR is not None:
     restore_development_run(RELOAD_RUN_DIR,require_last=False)
 else:
-    print("Chỉ kiểm tra kỹ thuật một batch; chưa huấn luyện Small CNN")
+    print("Chỉ kiểm tra dữ liệu/loss; không chạy Small CNN, không huấn luyện")
 
 if RUN_TRAIN or RELOAD_RUN_DIR is not None:
     model, development_config, reload_check = verify_validation_reload(
