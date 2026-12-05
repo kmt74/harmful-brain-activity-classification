@@ -20,16 +20,19 @@ def put(cell, value):
 model_source = (ROOT/"src/hms_eeg/small_cnn.py").read_text(encoding="utf-8")
 reload_source = (ROOT/"scripts/reload_tien_weights.py").read_text(encoding="utf-8")
 book["cells"][0]["source"] = textwrap.dedent('''
-# Tiến — Small CNN trên spectrogram HMS — split v5
+# Tiến — Small CNN trên spectrogram HMS — split v6
 
 Notebook chạy độc lập trên Kaggle, không cần clone repo hoặc viết thêm model.
-**V5: phải train mới; giữ output v3/v4 với notebook archive v3/v4, không resume trọng số v3/v4 trên split này.**
-Đã có Small CNN 3 khối, split chung v5 nhúng sẵn, preprocessing/KL/train loop và phần đánh giá cuối.
+**V6 90/5/5: train mới; giữ output v3/v4/v5 với notebook archive tương ứng, không resume checkpoint cũ trên split này.**
+Đã có Small CNN 3 khối, split chung v6 nhúng sẵn, preprocessing/KL/train loop và phần đánh giá cuối.
+Loss train phiên bản **v6-hybrid**: KL + 0,10 Hard CE + 0,05 Focal (gamma=2), hai hạng phụ chỉ khi ≥10 phiếu và q(consensus)≥0,8.
+Soft CE chỉ để theo dõi; validation/early stopping dùng KL thuần. Đây là cấu hình thử nghiệm, chưa được chứng minh tốt hơn KL.
 Input `(B,4,100,300)` → Conv 16/32/64 + GroupNorm + ReLU + MaxPool → global average pooling → Linear → 6 logits.
 Khởi tạo từ đầu, không pretrained, không resize hoặc softmax trong backbone.
 
 **Cách chạy:** Import notebook này → Add Input competition HMS → chọn GPU → Save Version / Run All.
 `RUN_TRAIN=True`, `RUN_FINAL=False`, `UNLOCK_TEST=False` đã đặt sẵn. Test vẫn khóa.
+Validation mỗi epoch; early stopping patience 4 theo KL validation; bàn giao `best.pt`, không dùng mặc định epoch cuối.
 Giữ nguyên split và các tham số chung của nhóm. Chỉ đổi `RUN_TAG` nếu muốn một lần chạy mới.
 Notebook báo lỗi rõ nếu chưa có GPU khi bật train để tránh vô tình chạy toàn bộ trên CPU.
 
@@ -61,7 +64,7 @@ for cell in book["cells"]:
         | Head | Global average pool → Linear(64,6) | 6 logits |
 
         Giữ AdamW, lr 3e-4, weight decay 1e-2, batch 16, tối đa 15 epoch, patience 4, seed 42,
-        FP32, KL batchmean, không augmentation/class weighting. Worker chỉ tăng tốc đọc dữ liệu,
+        FP32, hybrid KL/CE/Focal như notebook chung; validation KL batchmean, không augmentation/class weighting. Worker chỉ tăng tốc đọc dữ liệu,
         không thay đổi input, loss hoặc phạm vi mẫu. Các thành viên khác có thể dùng cùng thiết lập I/O.
         ''')
     elif cell["cell_type"] == "markdown" and "## 3. Cách dùng" in text:
@@ -69,16 +72,16 @@ for cell in book["cells"]:
             "5. Small CNN đã triển khai, `RUN_TRAIN=True`. Giữ nguyên cấu hình mặc định cho lần chạy chính thức đầu tiên."))
     elif "configuration" in cell.get("metadata",{}).get("tags",[]):
         text = text.replace("RUN_TRAIN = False", "RUN_TRAIN = True")
-        text = text.replace('OUT_DIR = Path("/kaggle/working/hms_shared_outputs_v5" if Path("/kaggle").exists() else "runs/hms_shared_outputs_v5")',
-            'OUT_DIR = Path("/kaggle/working/tien_small_cnn_v5" if Path("/kaggle").exists() else "runs/tien_small_cnn_v5")')
+        text = text.replace('OUT_DIR = Path("/kaggle/working/hms_shared_outputs_v6_hybrid" if Path("/kaggle").exists() else "runs/hms_shared_outputs_v6_hybrid")',
+            'OUT_DIR = Path("/kaggle/working/tien_small_cnn_v6_hybrid" if Path("/kaggle").exists() else "runs/tien_small_cnn_v6_hybrid")')
         text = text.replace('MODEL_NAME = "small_cnn"  # đổi theo người phụ trách','MODEL_NAME = "small_cnn"  # model của Tiến')
         put(cell, text + '''
 
 REQUIRE_GPU = True
 RESUME_TRAINING = True
-RESTORE_RUN_DIR = None  # Path("/kaggle/input/<previous-output>/.../small_cnn_seed42_v5_development")
+RESTORE_RUN_DIR = None  # Path("/kaggle/input/<previous-output>/.../small_cnn_seed42_v6_hybrid_development")
 RELOAD_RUN_DIR = None  # RUN_TRAIN=False + Path tới run có best.pt để chỉ nạp/kiểm tra lại, không train
-RUN_TAG = "v5"
+RUN_TAG = "v6_hybrid"
 NUM_WORKERS = min(2, os.cpu_count() or 1) if os.name != "nt" else 0
 PROGRESS_EVERY = 200
 ''')
@@ -125,7 +128,8 @@ if RUN_TRAIN or RELOAD_RUN_DIR is not None:
         probe_targets = batch["target_probs"][:2].to(device)
         probe_logits = probe(probe_inputs)
         assert probe_logits.shape == (len(probe_inputs),6) and torch.isfinite(probe_logits).all()
-        probe_loss = kl_loss(probe_logits,probe_targets)
+        probe_loss = hybrid_loss_components(probe_logits,probe_targets,batch["consensus"][:2].to(device),
+            batch["vote_count"][:2].to(device),config=PROTOCOL["loss"])["loss"] if isinstance(PROTOCOL["loss"],dict) else kl_loss(probe_logits,probe_targets)
         probe_loss.backward()
         assert all(torch.isfinite(p.grad).all() for p in probe.parameters() if p.grad is not None)
         print("PASS: forward/loss/backward",model_spec)
@@ -202,7 +206,7 @@ if RUN_TRAIN or RELOAD_RUN_DIR is not None:
 if completed_reports:
     results_summary["member"] = "Tiến"
     results_summary.to_csv(OUT_DIR/"results_summary.csv",index=False)
-    report_lines = ["# Kết quả Small CNN của Tiến", "", "Chạy trên split v5 của nhóm; test chỉ xuất khi đã được mở khóa.", ""]
+    report_lines = ["# Kết quả Small CNN của Tiến", "", "Chạy trên split v6 của nhóm; test chỉ xuất khi đã được mở khóa.", ""]
     for result in completed_reports:
         report_lines.extend([f"## {result['stage']} / {result['split']}", "",
             f"Model: {result['model']}; seed {result['seed']}; epoch {result['best_epoch']}; {result['parameters']} tham số.",
@@ -215,7 +219,7 @@ if completed_reports:
         "Tiếp tục train: Add Input output cũ, RESTORE_RUN_DIR trỏ tới run có last.pt, RUN_TRAIN=True.\\n"
         "Chỉ đánh giá lại: RUN_TRAIN=False, RELOAD_RUN_DIR trỏ tới run có best.pt/config/history/predictions_val.\\n"
         "Giữ cùng split, seed, model, preprocessing; test vẫn khóa.\\n\\n"
-        "Sau giải nén, nạp model độc lập bằng: python reload_weights.py --run-dir small_cnn_seed42_v5_development\\n"
+        "Sau giải nén, nạp model độc lập bằng: python reload_weights.py --run-dir small_cnn_seed42_v6_hybrid_development\\n"
         "Thêm --tensor inputs.pt --output probs.csv để dự đoán Tensor float32 (B,4,100,300) đã qua preprocessing chung.\\n"
         "Với Parquet HMS thô, dùng notebook để giữ đúng offset/mask/log1p/quantile/Z-score.\\n"
         "best.pt = trọng số checkpoint validation tốt nhất; last.pt = trạng thái tiếp tục train (optimizer/RNG/epoch/best).\\n"
@@ -242,7 +246,7 @@ else:
     print("Không tạo bộ kết quả train khi mới chạy kiểm tra kỹ thuật")
 ''')
 
-release = {r["split"]: r for r in __import__("csv").DictReader((ROOT/"artifacts/hms_shared_split_v5/split_audit.csv").open(encoding="utf-8"))}
+release = {r["split"]: r for r in __import__("csv").DictReader((ROOT/"artifacts/hms_shared_split_v6_hybrid/split_audit.csv").open(encoding="utf-8"))}
 summary_text = "split train " + f"{int(release['train']['rows']):,}".replace(",", ".") + " / val " + f"{int(release['val']['rows']):,}".replace(",", ".") + " / test " + f"{int(release['test']['rows']):,}".replace(",", ".")
 for cell in book["cells"]:
     if cell["cell_type"] == "markdown":

@@ -1,0 +1,114 @@
+{
+  "status": "PASS",
+  "notebooks": [
+    {
+      "file": "00_shared_hms_pipeline.ipynb",
+      "sha256": "a7cddf344ae52b392747abf314f9a49074f1f962ef30a4a1835b49381041dfd3",
+      "cells": 35
+    },
+    {
+      "file": "01_tien_small_cnn.ipynb",
+      "sha256": "79eba263d0b97accb6dc5bc96c52d4989dbb1f282d0ea7a39c164f54ab8ed278",
+      "cells": 35
+    },
+    {
+      "file": "02_tien_kaggle_inference.ipynb",
+      "sha256": "9f9441df5709b850f304e919fa4d4df9959b8ec37537a4f484d39fe4850504cd",
+      "cells": 9
+    }
+  ],
+  "unit_tests": {
+    "passed": 34,
+    "deselected_training_test": 1
+  },
+  "model_trained": false,
+  "model_or_optimizer_construction_blocked_in_real_notebook_checks": true,
+  "loss_gradient_checks_use_literal_logits_only": true,
+  "protocol_sha256": "6b13e3171bf32784ffbe415af7c95e91cbbde3f99d646eaa4c7554d1bbf66f1d",
+  "fold_sha256": "80e50c2a8ca2503cab1f42cd19aa2246b690dd8d7334dc4af85bbaaccc7be39b",
+  "hybrid_effectiveness_validated": false,
+  "real_notebook_checks": [
+    {
+      "notebook": "00_shared_hms_pipeline",
+      "cells": 35,
+      "model_executed": false,
+      "data_preflight": {
+        "status": "PASS",
+        "scope": "metadata_all_rows;bounded_train_val_signal_checks",
+        "rows": 106800,
+        "metadata_criteria_passed": 63,
+        "fresh_windows_checked": 64,
+        "published_raw_hashes_verified": true,
+        "normalized_hash_matches": 64,
+        "loss_formula_absolute_error": 4.8332954083463164e-08,
+        "model_executed": false,
+        "test_signals_loaded": false,
+        "synthetic": false,
+        "limit": "Passing metadata tolerances and sampled windows does not prove identical joint distributions."
+      },
+      "loss_preflight": {
+        "scope": "literal_logits_real_targets_no_model",
+        "config": {
+          "name": "kl_gated_hard_ce_focal_v1",
+          "kl_weight": 1.0,
+          "hard_ce_weight": 0.1,
+          "focal_weight": 0.05,
+          "focal_gamma": 2.0,
+          "min_consensus_probability": 0.8,
+          "min_votes": 10,
+          "auxiliary_reduction": "mean_over_entire_batch",
+          "soft_ce_role": "diagnostic_only_same_gradient_as_kl"
+        },
+        "components": {
+          "loss": 1.5887296199798584,
+          "kl": 1.528355360031128,
+          "soft_ce": 1.807238221168518,
+          "hard_ce_gated": 0.4481014311313629,
+          "focal_gated": 0.31128209829330444,
+          "gate_fraction": 0.25
+        }
+      }
+    },
+    {
+      "notebook": "01_tien_small_cnn",
+      "cells": 35,
+      "model_executed": false,
+      "data_preflight": {
+        "status": "PASS",
+        "scope": "metadata_all_rows;bounded_train_val_signal_checks",
+        "rows": 106800,
+        "metadata_criteria_passed": 63,
+        "fresh_windows_checked": 64,
+        "published_raw_hashes_verified": true,
+        "normalized_hash_matches": 64,
+        "loss_formula_absolute_error": 4.8332954083463164e-08,
+        "model_executed": false,
+        "test_signals_loaded": false,
+        "synthetic": false,
+        "limit": "Passing metadata tolerances and sampled windows does not prove identical joint distributions."
+      },
+      "loss_preflight": {
+        "scope": "literal_logits_real_targets_no_model",
+        "config": {
+          "name": "kl_gated_hard_ce_focal_v1",
+          "kl_weight": 1.0,
+          "hard_ce_weight": 0.1,
+          "focal_weight": 0.05,
+          "focal_gamma": 2.0,
+          "min_consensus_probability": 0.8,
+          "min_votes": 10,
+          "auxiliary_reduction": "mean_over_entire_batch",
+          "soft_ce_role": "diagnostic_only_same_gradient_as_kl"
+        },
+        "components": {
+          "loss": 1.5887296199798584,
+          "kl": 1.528355360031128,
+          "soft_ce": 1.807238221168518,
+          "hard_ce_gated": 0.4481014311313629,
+          "focal_gated": 0.31128209829330444,
+          "gate_fraction": 0.25
+        }
+      }
+    }
+  ]
+}

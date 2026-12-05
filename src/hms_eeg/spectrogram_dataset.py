@@ -7,6 +7,7 @@ import torch
 
 from torch.utils.data import Dataset, DataLoader
 from .targets import normalized_votes, consensus_indices
+from .constants import VOTE_COLUMNS
 
 
 REGIONS = ("LL", "RL", "LP", "RP")
@@ -164,6 +165,7 @@ class SpectrogramDataset(Dataset):
         self.consensus = consensus_indices(
             self.frame["expert_consensus"]
         )
+        self.vote_count = self.frame[list(VOTE_COLUMNS)].sum(axis=1).to_numpy(dtype=np.int64)
 
     def __len__(self):
 
@@ -211,7 +213,8 @@ class SpectrogramDataset(Dataset):
             "label_id": torch.tensor(
                 label_id,
                 dtype=torch.long
-            )
+            ),
+            "vote_count": torch.tensor(self.vote_count[index], dtype=torch.long)
         }
 
 

@@ -57,6 +57,7 @@ def data_preflight(frame, spec_dir, output_dir, *, expected_windows=None):
         assert x.shape == (4, 100, 300) and x.dtype == np.float32 and np.isfinite(x).all()
         votes = reference.loc[label_id, list(VOTE_COLUMNS)].to_numpy(dtype=float)
         np.testing.assert_allclose(q, votes / votes.sum(), atol=1e-7)
+        assert int(item["vote_count"]) == int(votes.sum())
         assert int(item["consensus"]) == int(consensus_indices(pd.Series([row.expert_consensus]))[0])
         raw = make_raw_tensor(pd.read_parquet(Path(spec_dir) / f"{int(row.spectrogram_id)}.parquet"),
                               float(row.spectrogram_label_offset_seconds))

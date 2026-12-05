@@ -1,3 +1,9 @@
+> **Ablation KL trên cùng split 90/5/5:** các file `*_v6_kl.ipynb` giữ bản KL thuần, mapping giống v6-hybrid nhưng khác protocol/loss/run directory. Không resume chéo. Chúng cho phép thử KL vs hybrid công bằng, chưa có kết quả so sánh sẵn.
+
+# Notebook lịch sử v3/v4/v5
+
+Bản hiện hành là v6 90/5/5. Hai bản v5 giữ nguyên byte từ commit ff640f5; dùng để đọc/resume run v5 cũ. Không dùng checkpoint cũ đánh giá test nội bộ v6. Inference Kaggle có thể dùng preprocessing tương thích nhưng phải ghi đúng phiên bản model.
+
 # Notebook v3/v4 lưu để tái lập lần chạy cũ
 
 Hai bản v3 giữ nguyên từ commit 5acd0a1; hai bản v4 giữ nguyên từ commit 0298786. Dùng đúng phiên bản notebook tương ứng với checkpoint. Bản hiện hành dùng v5; v5 phải train mới vì bệnh nhân test thay đổi. Không trộn kết quả giữa các split. Notebook inference hiện hành có thể nạp model Small CNN v3/v4/v5 cho Kaggle nếu preprocessing tương thích.

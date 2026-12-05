@@ -52,7 +52,7 @@ torch.optim.Optimizer.__init__ = forbidden_model_execution
     nbformat.write(notebook,out/"00_shared_hms_pipeline.executed.ipynb")
     errors=[o for c in notebook.cells if c.cell_type=="code" for o in c.outputs if o.output_type=="error"]
     assert not errors
-    outputs=out/"runs/hms_shared_outputs_v5"
+    outputs=out/"runs/hms_shared_outputs_v6_hybrid"
     for filename in ("split_audit.csv","signal_quality_status.json","metrics_prior_val.json",
                      "split_distributions.png","train_spectrogram_example.png","evaluation_status.json",
                      "data_preflight.json","preflight_window_checks.csv"):
@@ -63,6 +63,10 @@ torch.optim.Optimizer.__init__ = forbidden_model_execution
     assert preflight["status"]=="PASS" and not preflight["model_executed"]
     if args.data_root:
         assert preflight["fresh_windows_checked"]==64 and preflight["published_raw_hashes_verified"]
+        objective=json.loads((outputs/"loss_preflight.json").read_text())
+        assert objective["config"]["name"]=="kl_gated_hard_ce_focal_v1"
+        terms=objective["components"]
+        assert abs(terms["loss"]-(terms["kl"]+.1*terms["hard_ce_gated"]+.05*terms["focal_gated"]))<1e-6
     print(json.dumps({"status":"PASS","cells":len(notebook.cells),"executed_code_cells":sum(c.cell_type=="code" for c in notebook.cells),
                       "data":"real HMS" if args.data_root else "synthetic only","model_training":False,"test_evaluation":False},indent=2))
 

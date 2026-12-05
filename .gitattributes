@@ -2,5 +2,7 @@
 artifacts/hms_shared_split_v3/*.csv text eol=lf
 artifacts/hms_shared_split_v4/*.csv text eol=lf
 artifacts/hms_shared_split_v5/*.csv text eol=lf
+artifacts/hms_shared_split_v6/*.csv text eol=lf
+artifacts/hms_shared_split_v6_hybrid/*.csv text eol=lf
 notebooks/*.ipynb text eol=lf
 notebooks/archive/*.ipynb text eol=lf

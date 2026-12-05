@@ -80,11 +80,15 @@ torch.optim.Optimizer.__init__ = forbidden_model_execution
     assert preflight["status"] == "PASS" and not preflight["model_executed"]
     if real_check:
         assert preflight["fresh_windows_checked"] == 64 and preflight["published_raw_hashes_verified"]
+        objective = json.loads((outputs/"loss_preflight.json").read_text())
+        assert objective["config"]["name"] == "kl_gated_hard_ce_focal_v1"
+        terms = objective["components"]
+        assert abs(terms["loss"]-(terms["kl"]+.1*terms["hard_ce_gated"]+.05*terms["focal_gated"])) < 1e-6
         assert status["status"] == "not_run" and not status["synthetic"]
         assert not list(outputs.rglob("best.pt"))
     else:
         assert status["status"] == "completed" and status["synthetic"]
-        run = outputs/"small_cnn_seed42_v5_development"
+        run = outputs/"small_cnn_seed42_v6_hybrid_development"
         cfg = json.loads((run/"config.json").read_text())
         assert cfg["protocol"]["epochs"] == 1 and cfg["completed"]
         for name in ("best.pt", "last.pt", "history.csv", "predictions_val.csv", "evaluation/summary.csv",
@@ -117,7 +121,7 @@ torch.optim.Optimizer.__init__ = forbidden_model_execution
         import pandas as pd
         torch.save(torch.zeros(2,4,100,300), out/"preprocessed_tensor.pt")
         subprocess.run([sys.executable, str(out/"unpacked/reload_weights.py"), "--run-dir",
-                        str(out/"unpacked/small_cnn_seed42_v5_development"), "--tensor", str(out/"preprocessed_tensor.pt"),
+                        str(out/"unpacked/small_cnn_seed42_v6_hybrid_development"), "--tensor", str(out/"preprocessed_tensor.pt"),
                         "--output", str(out/"reloaded_probabilities.csv")], check=True)
         probabilities = pd.read_csv(out/"reloaded_probabilities.csv").iloc[:,1:]
         assert probabilities.shape == (2,6) and ((probabilities.sum(axis=1)-1).abs()<1e-6).all()

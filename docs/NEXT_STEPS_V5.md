@@ -1,3 +1,5 @@
+> **Tài liệu lịch sử v5.** Bản hiện hành là [v6 90/5/5](PROTOCOL_V6.md), phát hành theo yêu cầu mới ngày 05/12/2026.
+
 # Split v5 và cách kiểm chứng yêu cầu chung phân phối
 
 V5 hiện hành được kiểm chứng ngày 03/12/2026 trên dữ liệu HMS đã tải. Xem [báo cáo số liệu và thí nghiệm](../reports/split_distribution_20261203/REPORT_VI.md) và [bảng nghiệm thu từng cặp](../artifacts/hms_shared_split_v5/pairwise_design_acceptance.csv).

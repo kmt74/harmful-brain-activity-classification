@@ -1,0 +1,6 @@
+{
+  "test_patients_previously_in_v5_train": 69,
+  "test_patients_previously_in_v5_val": 14,
+  "old_checkpoints_valid_for_new_internal_test": false,
+  "limit": "Fresh fitting does not erase prior development exposure; this is an intentionally balanced internal benchmark."
+}

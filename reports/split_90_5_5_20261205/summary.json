@@ -1,0 +1,152 @@
+{
+  "scope": "metadata feasibility and cached-signal descriptive checks only; no model training",
+  "attempts": [
+    {
+      "mode": "checks_only_no_model_training",
+      "solver_status": "Infeasible",
+      "solver_seconds": 30.875,
+      "feasible_found": false,
+      "official_v5_mapping_changed": false,
+      "test_candidate_sha256": "c28e47626b876e97dba9b68b5c01d227f0550cbc9ea62d1f1fa18fb42c308c65",
+      "metadata_sha256": "27760de7da7a84faf3fd7e858ca8beb318952e4e9998c464ad8073a2fdc2d566",
+      "solver_version": "1.16.0",
+      "criteria": {
+        "holdout_fraction": 0.05,
+        "class_mass_relative_tolerance": 0.02,
+        "holdout_row_relative_tolerance": 0.005,
+        "class_patient_relative_tolerance": 0.4,
+        "max_patient_class_share": 0.35,
+        "patient_length_bins": [
+          0,
+          8,
+          19,
+          47,
+          100,
+          250,
+          1000000000
+        ],
+        "patient_stratum_relative_tolerance": 0.25,
+        "class_conditional_annotation_abs_tolerance": 0.02,
+        "class_conditional_soft_target_abs_tolerance": 0.025,
+        "mean_agreement_abs_tolerance": 0.005,
+        "target_effective_patients_per_class": 10.0,
+        "solver_time_limit_seconds": 240,
+        "solver_strategy": "sequential-holdout-MILP;metadata-warm-start;first-feasible;no-model-scores"
+      },
+      "constraints_per_holdout": 158,
+      "infeasibility_proven": true
+    },
+    {
+      "mode": "checks_only_no_model_training",
+      "solver_status": "Time limit reached",
+      "solver_seconds": 120.95400000002701,
+      "feasible_found": false,
+      "official_v5_mapping_changed": false,
+      "test_candidate_sha256": "c28e47626b876e97dba9b68b5c01d227f0550cbc9ea62d1f1fa18fb42c308c65",
+      "metadata_sha256": "27760de7da7a84faf3fd7e858ca8beb318952e4e9998c464ad8073a2fdc2d566",
+      "solver_version": "1.16.0",
+      "criteria": {
+        "holdout_fraction": 0.05,
+        "class_mass_relative_tolerance": 0.02,
+        "holdout_row_relative_tolerance": 0.005,
+        "class_patient_relative_tolerance": 0.4,
+        "max_patient_class_share": 0.35,
+        "patient_length_bins": [
+          0,
+          8,
+          19,
+          47,
+          100,
+          250,
+          1000000000
+        ],
+        "patient_stratum_relative_tolerance": 0.25,
+        "class_conditional_annotation_abs_tolerance": 0.02,
+        "class_conditional_soft_target_abs_tolerance": 0.025,
+        "mean_agreement_abs_tolerance": 0.005,
+        "target_effective_patients_per_class": 10.0,
+        "solver_time_limit_seconds": 240,
+        "solver_strategy": "sequential-holdout-MILP;metadata-warm-start;first-feasible;no-model-scores"
+      },
+      "constraints_per_holdout": 158,
+      "joint_selection": true,
+      "actual_solver_budget_seconds": 120,
+      "infeasibility_proven": false
+    },
+    {
+      "mode": "checks_only_no_model_training",
+      "solver_status": "Solution limit reached",
+      "solver_seconds": 116.23500000004424,
+      "feasible_found": true,
+      "official_v5_mapping_changed": false,
+      "test_candidate_sha256": "c28e47626b876e97dba9b68b5c01d227f0550cbc9ea62d1f1fa18fb42c308c65",
+      "metadata_sha256": "27760de7da7a84faf3fd7e858ca8beb318952e4e9998c464ad8073a2fdc2d566",
+      "solver_version": "1.16.0",
+      "criteria": {
+        "holdout_fraction": 0.05,
+        "class_mass_relative_tolerance": 0.02,
+        "holdout_row_relative_tolerance": 0.005,
+        "class_patient_relative_tolerance": 0.6,
+        "max_patient_class_share": 0.35,
+        "patient_length_bins": [
+          0,
+          8,
+          19,
+          47,
+          100,
+          250,
+          1000000000
+        ],
+        "patient_stratum_relative_tolerance": 0.5,
+        "class_conditional_annotation_abs_tolerance": 0.02,
+        "class_conditional_soft_target_abs_tolerance": 0.025,
+        "mean_agreement_abs_tolerance": 0.005,
+        "target_effective_patients_per_class": 10.0,
+        "solver_time_limit_seconds": 240,
+        "solver_strategy": "sequential-holdout-MILP;metadata-warm-start;first-feasible;no-model-scores"
+      },
+      "constraints_per_holdout": 158,
+      "joint_selection": false,
+      "actual_solver_budget_seconds": 120,
+      "relaxed_auxiliary_patient_counts": true,
+      "candidate_only": true,
+      "candidate_mapping_sha256": "108a90d43382c6a1e10b324595faeac873ab8f7f0019c586ab45716779d94a10",
+      "splits": {
+        "test": {
+          "rows": 5365,
+          "patients": 98,
+          "fraction": 0.05023408239700375
+        },
+        "train": {
+          "rows": 96109,
+          "patients": 1754,
+          "fraction": 0.8998970037453183
+        },
+        "val": {
+          "rows": 5326,
+          "patients": 98,
+          "fraction": 0.0498689138576779
+        }
+      },
+      "metadata_pairwise_criteria_passed": 63,
+      "max_hard_gap_pp": 0.6110697175998187,
+      "max_soft_gap_pp": 0.6376963072746517,
+      "cross_split_exact_hash_duplicates": {
+        "raw_sha256": 0,
+        "normalized_sha256": 0
+      },
+      "signal_comparisons": 2016,
+      "signal_abs_smd_median": 0.12932176417072094,
+      "signal_abs_smd_max": 1.1523174549632047,
+      "signal_abs_smd_above_point2": 686,
+      "candidate_test_patients_previously_in_v5_train": 68,
+      "candidate_test_patients_previously_in_v5_val": 12,
+      "joint_distribution_equality_proven": false,
+      "overfitting_prevented": false
+    }
+  ],
+  "v5_prior_val_kl": 1.373389861570807,
+  "v5_logged_best_val_kl": 0.9320367994311072,
+  "v5_relative_kl_reduction_vs_prior": 0.32136036131423357,
+  "recommendation": "90/5/5 is feasible under disclosed auxiliary relaxations, but is not demonstrated superior to v5. Keep it candidate-only; split choice cannot guarantee no overfitting."
+}

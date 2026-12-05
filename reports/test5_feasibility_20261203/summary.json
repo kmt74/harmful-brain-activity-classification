@@ -1,0 +1,230 @@
+{
+  "mode": "checks_only_no_model_training",
+  "solver_attempts": [
+    {
+      "pool": "existing_v5_test",
+      "solver_status": "Infeasible",
+      "seconds": 0.1879999999946449,
+      "design": {
+        "holdout_fraction": 0.05,
+        "class_mass_relative_tolerance": 0.02,
+        "holdout_row_relative_tolerance": 0.005,
+        "class_patient_relative_tolerance": 0.4,
+        "max_patient_class_share": 0.35,
+        "patient_length_bins": [
+          0,
+          8,
+          19,
+          47,
+          100,
+          250,
+          1000000000
+        ],
+        "patient_stratum_relative_tolerance": 0.25,
+        "class_conditional_annotation_abs_tolerance": 0.02,
+        "class_conditional_soft_target_abs_tolerance": 0.025,
+        "mean_agreement_abs_tolerance": 0.005,
+        "target_effective_patients_per_class": 10.0,
+        "solver_time_limit_seconds": 240,
+        "solver_strategy": "sequential-holdout-MILP;metadata-warm-start;first-feasible;no-model-scores"
+      },
+      "constraints": 158,
+      "official_mapping_changed": false,
+      "model_trained": false,
+      "feasible_found": false,
+      "infeasibility_proven": true
+    },
+    {
+      "pool": "all_patients",
+      "solver_status": "Solution limit reached",
+      "seconds": 19.530999999988126,
+      "design": {
+        "holdout_fraction": 0.05,
+        "class_mass_relative_tolerance": 0.02,
+        "holdout_row_relative_tolerance": 0.005,
+        "class_patient_relative_tolerance": 0.4,
+        "max_patient_class_share": 0.35,
+        "patient_length_bins": [
+          0,
+          8,
+          19,
+          47,
+          100,
+          250,
+          1000000000
+        ],
+        "patient_stratum_relative_tolerance": 0.25,
+        "class_conditional_annotation_abs_tolerance": 0.02,
+        "class_conditional_soft_target_abs_tolerance": 0.025,
+        "mean_agreement_abs_tolerance": 0.005,
+        "target_effective_patients_per_class": 10.0,
+        "solver_time_limit_seconds": 240,
+        "solver_strategy": "sequential-holdout-MILP;metadata-warm-start;first-feasible;no-model-scores"
+      },
+      "constraints": 158,
+      "official_mapping_changed": false,
+      "model_trained": false,
+      "feasible_found": true,
+      "test_rows": 5365,
+      "test_patients": 98,
+      "development_rows": 101435,
+      "development_patients": 1852,
+      "test_fraction": 0.05023408239700375,
+      "class_coverage": [
+        {
+          "class": "SZ",
+          "rows": 1038,
+          "patients": 55,
+          "effective_patients": 35.96755241020163,
+          "largest_patient_share": 0.04720616570327553
+        },
+        {
+          "class": "LPD",
+          "rows": 732,
+          "patients": 17,
+          "effective_patients": 10.210060975609757,
+          "largest_patient_share": 0.16256830601092895
+        },
+        {
+          "class": "GPD",
+          "rows": 844,
+          "patients": 15,
+          "effective_patients": 10.98741362290227,
+          "largest_patient_share": 0.13270142180094788
+        },
+        {
+          "class": "LRDA",
+          "rows": 840,
+          "patients": 22,
+          "effective_patients": 12.177694936315627,
+          "largest_patient_share": 0.16547619047619047
+        },
+        {
+          "class": "GRDA",
+          "rows": 952,
+          "patients": 49,
+          "effective_patients": 22.294204467184887,
+          "largest_patient_share": 0.0976890756302521
+        },
+        {
+          "class": "Other",
+          "rows": 959,
+          "patients": 53,
+          "effective_patients": 13.827086434230901,
+          "largest_patient_share": 0.16058394160583941
+        }
+      ],
+      "max_hard_gap_test_vs_development_pp": 0.28019908718096564,
+      "max_soft_gap_test_vs_development_pp": 0.35891136663448453,
+      "old_v5_training_patients_in_candidate_test": 80,
+      "metadata_only_candidate": true,
+      "joint_distribution_equality_proven": false
+    }
+  ],
+  "independent_audit": {
+    "test_rows": 5365,
+    "test_patients": 98,
+    "original_v5_test": 18,
+    "original_v5_val": 12,
+    "original_v5_train": 68,
+    "cross_split_patient_id": 0,
+    "cross_split_eeg_id": 0,
+    "cross_split_spectrogram_id": 0,
+    "cross_split_raw_sha256": 0,
+    "cross_split_normalized_sha256": 0,
+    "signal_comparisons": 672,
+    "signal_abs_smd_median": 0.11481692378241792,
+    "signal_abs_smd_max": 0.8713199904144678,
+    "signal_comparisons_above_point2": 180,
+    "largest_signal_differences": [
+      {
+        "class": "GPD",
+        "unit": "segment",
+        "feature": "RP_temporal_change",
+        "smd": -0.8713199904144678,
+        "development_units": 15858,
+        "test_units": 844,
+        "abs_smd": 0.8713199904144678
+      },
+      {
+        "class": "GPD",
+        "unit": "segment",
+        "feature": "RL_temporal_change",
+        "smd": -0.815025328394009,
+        "development_units": 15858,
+        "test_units": 844,
+        "abs_smd": 0.815025328394009
+      },
+      {
+        "class": "GPD",
+        "unit": "segment",
+        "feature": "LP_beta_low_mean",
+        "smd": -0.8137537073564218,
+        "development_units": 15858,
+        "test_units": 844,
+        "abs_smd": 0.8137537073564218
+      },
+      {
+        "class": "GPD",
+        "unit": "segment",
+        "feature": "LP_temporal_change",
+        "smd": -0.7633250319930817,
+        "development_units": 15858,
+        "test_units": 844,
+        "abs_smd": 0.7633250319930817
+      },
+      {
+        "class": "GPD",
+        "unit": "segment",
+        "feature": "LL_temporal_change",
+        "smd": -0.7575205665276336,
+        "development_units": 15858,
+        "test_units": 844,
+        "abs_smd": 0.7575205665276336
+      }
+    ],
+    "conditional_annotation_differences": [
+      {
+        "class": "SZ",
+        "high_vote_gap_pp": 1.1602580212783782,
+        "soft_mean_max_gap_pp": 0.56122350144945,
+        "mean_agreement_gap_pp": 0.5486323160827644
+      },
+      {
+        "class": "LPD",
+        "high_vote_gap_pp": 1.952959965829587,
+        "soft_mean_max_gap_pp": 2.612210155153269,
+        "mean_agreement_gap_pp": 2.348229223167697
+      },
+      {
+        "class": "GPD",
+        "high_vote_gap_pp": 1.7744717782643193,
+        "soft_mean_max_gap_pp": 2.243219728230786,
+        "mean_agreement_gap_pp": 0.6727616911609946
+      },
+      {
+        "class": "LRDA",
+        "high_vote_gap_pp": 0.9409282700421961,
+        "soft_mean_max_gap_pp": 2.5958467777474,
+        "mean_agreement_gap_pp": 0.6051974334107424
+      },
+      {
+        "class": "GRDA",
+        "high_vote_gap_pp": 1.9585594023191932,
+        "soft_mean_max_gap_pp": 1.3159542066055283,
+        "mean_agreement_gap_pp": 0.03789054454980123
+      },
+      {
+        "class": "Other",
+        "high_vote_gap_pp": 2.0994332539725713,
+        "soft_mean_max_gap_pp": 2.6260979686909427,
+        "mean_agreement_gap_pp": 1.3575054057695546
+      }
+    ]
+  },
+  "candidate_only": true,
+  "official_v5_mapping_changed": false,
+  "candidate_mapping_sha256": "c28e47626b876e97dba9b68b5c01d227f0550cbc9ea62d1f1fa18fb42c308c65",
+  "feature_cache_sha256": "3f890cbd9d266427b8f7c5d5df2723a2a1ff74a1f4ce51eca652f9947c2b1bb4",
+  "scope_caveat": "Metadata constraints pass. Signal differences and prior exposure of candidate test patients remain; not proof of identical joint distributions or pristine independent testing."
+}
