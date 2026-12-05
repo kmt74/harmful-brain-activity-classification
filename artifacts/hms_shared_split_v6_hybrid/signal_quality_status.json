@@ -1,0 +1,15 @@
+{
+  "scope": "full",
+  "checked_rows": 106800,
+  "total_rows": 106800,
+  "structural_errors": 0,
+  "metadata_sha256": "27760de7da7a84faf3fd7e858ca8beb318952e4e9998c464ad8073a2fdc2d566",
+  "fold_sha256": "80e50c2a8ca2503cab1f42cd19aa2246b690dd8d7334dc4af85bbaaccc7be39b",
+  "protocol_version": "hms-shared-v6-hybrid-90-5-5",
+  "test_evaluated": false,
+  "audit_mode": "reused_verified_v3_windows_reaggregated_v6;64 fresh train-val windows checked",
+  "source_audit_sha256": "b514a38aad3edd916b89bd7f6f403b51ce01bc68c443c8abab989b2f1287489c",
+  "source_certificate_sha256": "5f1029b26fb34b1bdbb22c1c9f6a05757cb0b2ef64c18c25b1239da694058aa9",
+  "preprocess_unchanged": true,
+  "referenced_files_not_newer_than_source_audit": true
+}

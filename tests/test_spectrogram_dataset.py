@@ -129,6 +129,7 @@ def test_dataloader(synthetic_spec, tmp_path):
 
     assert batch["label_id"].tolist() == [1, 2]
     assert batch["consensus"].tolist() == [0, 1]
+    assert batch["vote_count"].tolist() == [10, 10]
 
     assert torch.allclose(
         batch["target_probs"][0],

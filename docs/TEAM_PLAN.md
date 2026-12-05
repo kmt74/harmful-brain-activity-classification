@@ -1,3 +1,7 @@
+> **Loss chung đã cập nhật:** v6-hybrid KL/Hard CE/Focal có gate; validation KL thuần, patience 4. Đọc [công thức và giới hạn](HYBRID_LOSS.md); không tự thay loss riêng cho một backbone.
+
+> **Quy ước hiện hành cho Tiến, Nhương, Thảo, Mạnh, Kiên:** dùng cùng split v6 90/5/5; validation mỗi epoch, early stopping patience 4 theo KL validation, tối đa 15 epoch, giữ best.pt. Xem [giao thức v6](PROTOCOL_V6.md). Các vai trò/mốc ban đầu bên dưới là lịch sử, không thay giao thức v6.
+
 # Kế hoạch 5 người trong 15 ngày
 
 > **Cập nhật 30/11/2026:** yêu cầu mới là **mỗi người chạy một backbone** trên cùng preprocessing/loss/split.

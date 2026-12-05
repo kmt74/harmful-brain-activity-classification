@@ -1,23 +1,17 @@
 # Phân loại các mẫu hoạt động điện não bất thường từ EEG
 
-**Việc làm tiếp:** xem [kế hoạch v5](docs/NEXT_STEPS_V5.md). Giữ ZIP lần chạy v3/v4; v5 phải train mới.
-**Notebook 00/01 cập nhật 03/12:** có bước kiểm tra dữ liệu trước khi train (64 cửa sổ thật và 63 tiêu chí metadata), không đổi mapping/hyperparameter. `RUN_TRAIN=False` chỉ kiểm tra dữ liệu/loss, không chạy backbone; notebook 01 vẫn mặc định True để Tiến train trên Kaggle. Xem [kết quả kiểm tra không train model](reports/data_pipeline_check_20261203/REPORT_VI.md).
-Để nộp Kaggle, dùng [notebook inference của Tiến](notebooks/02_tien_kaggle_inference.ipynb), hỗ trợ trọng số v3/v4/v5 đã train xong.
-Bản notebook v3/v4 để đọc/resume run cũ nằm trong [archive](notebooks/archive/README.md).
+**Bản hiện hành — v6-hybrid 90/5/5 (05/12/2026):** [giao thức chung và quy tắc early stopping](docs/PROTOCOL_V6.md).
+Train **96.106**, validation **5.332**, test **5.362** đoạn; nguyên bệnh nhân, cùng mapping cho cả năm backbone.
 
-**Tiến — Small CNN (01/12/2026):** [notebook Kaggle đã triển khai](notebooks/01_tien_small_cnn.ipynb),
-[hướng dẫn chạy và lấy kết quả](docs/TIEN_KAGGLE_RUNBOOK.md). Đã có model, checkpoint/resume và đánh giá cuối; bật GPU, Add Input HMS rồi Run All. Chưa có kết quả train đầy đủ HMS.
-Log được ghi ra file theo từng batch/epoch; ZIP kèm trọng số, checksum và script nạp lại. Notebook kiểm tra lại toàn bộ dự đoán validation sau khi nạp `best.pt`; có chế độ chỉ đánh giá lại qua `RELOAD_RUN_DIR`.
+- [Notebook 00 — mẫu chung](notebooks/00_shared_hms_pipeline.ipynb): chuẩn bị dữ liệu và hợp đồng backbone.
+- [Notebook 01 — Tiến / Small CNN](notebooks/01_tien_small_cnn.ipynb): sẵn sàng train trên Kaggle.
+- [Hướng dẫn Kaggle](docs/KAGGLE_SETUP.md), [hướng dẫn Tiến và lấy ZIP/log/trọng số](docs/TIEN_KAGGLE_RUNBOOK.md).
 
-**Cập nhật 03/12/2026 — split v5:** dùng [notebook chung cho năm backbone](notebooks/00_shared_hms_pipeline.ipynb).
-Notebook tự chứa code chia/khóa split, audit, preprocessing spectrogram, KL loss và train loop;
-mỗi người chỉ triển khai `build_model()`. Xem [đối chiếu báo cáo, phân công và việc còn thiếu](docs/SHARED_PIPELINE_REVIEW.md)
-và [tổng hợp các nhánh](docs/BRANCH_INTEGRATION.md). Các mục baseline/phân công ban đầu bên dưới là bối cảnh lịch sử,
-không thay cho giao thức mới. Đã chuẩn bị/audit dữ liệu HMS thật, chưa train năm backbone hoặc đánh giá model trên test.
+**Loss train chung:** [hybrid KL + Hard CE + Focal có gate](docs/HYBRID_LOSS.md), cấu hình thử nghiệm chưa có kết quả HMS chứng minh tốt hơn KL. Validation chấm KL thuần. Soft CE chỉ để theo dõi.
 
-**Split v5 đã khóa:** train 85.410 mẫu, validation 10.733, test 10.657 (9,978%), từ 106.800 mẫu/1.950 bệnh nhân.
-Notebook nhúng sẵn mapping/checksum; giữ `CREATE_SPLIT=False`. Làm theo [join competition và Add Input](docs/KAGGLE_SETUP.md).
-Cell cuối notebook đánh giá và xuất `results_summary.csv`, metric từng lớp, confusion matrix và learning curve để ghép kết quả cả năm người.
+**Cả năm người:** validation mỗi epoch, early stopping patience 4 theo KL validation, tối đa 15 epoch; dùng `best.pt` thay vì mặc định epoch cuối. Giữ test khóa trong lúc phát triển. `RUN_TRAIN=False` chỉ kiểm tra dữ liệu/loss, không chạy backbone. V6 phải train mới; notebook v3/v4/v5 giữ trong [archive](notebooks/archive/README.md).
+
+V6 cân nhãn và 48 đặc trưng tín hiệu khi chia; vẫn có độ lệch còn lại và lịch sử tiếp xúc dữ liệu từ v5, xem [bundle và giới hạn](artifacts/hms_shared_split_v6_hybrid/README.md). Không cam kết cùng phân phối tuyệt đối hoặc không overfitting. Chưa train model v6 trong lần phát hành này.
 
 Bài tập lớn môn **Khoa học thần kinh** dựa trên cuộc thi [HMS – Harmful Brain Activity Classification](https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/overview). Mục tiêu là dự đoán phân bố xác suất của sáu mẫu EEG: **SZ, LPD, GPD, LRDA, GRDA, Other**. Đây là phân loại **mẫu tín hiệu EEG**, không phải phân loại sáu bệnh.
 

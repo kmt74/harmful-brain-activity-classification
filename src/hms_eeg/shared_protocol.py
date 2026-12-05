@@ -34,6 +34,8 @@ from .spectrogram_dataset import SpectrogramDataset, make_dataloader, make_raw_t
 from .evaluation import classification_metrics
 from .split_design import patient_coverage_audit
 from .split_design_v5 import DESIGN_V5, constrained_v5_folds, validate_v5, pairwise_distribution_audit
+from .split_design_v6 import DESIGN_V6, validate_v6
+from .losses import HYBRID_LOSS_CONFIG, hybrid_loss_components
 
 PROTOCOL = {
     "version": "hms-shared-v5-joint-annotation-test10", "seed": 42, "folds": 10,
@@ -48,6 +50,41 @@ PROTOCOL = {
     "weight_decay": 0.01, "batch_size": 16, "epochs": 15, "patience": 4,
     "pretrained": False,
 }
+
+
+LEGACY_PROTOCOL_V5 = copy.deepcopy(PROTOCOL)
+
+
+def use_protocol_v6():
+    """Activate the 90/5/5 release explicitly; preserve v5 for historical scripts/tests.
+
+    Eight storage folds remain inside train; they are not eight CV training runs.
+    """
+    PROTOCOL.clear()
+    PROTOCOL.update(copy.deepcopy(LEGACY_PROTOCOL_V5))
+    PROTOCOL.update(version="hms-shared-v6-signal-balanced-90-5-5",
+        split_algorithm="frozen-patient-90-5-5;metadata-and-signal-design;train-SGKF8",
+        split_constraints=copy.deepcopy(DESIGN_V6),
+        target_fractions={"train": .9, "val": .05, "test": .05},
+        early_stopping={"monitor": "val_kl", "mode": "min", "patience": 4,
+                        "min_delta": 0., "validation_every_epochs": 1},
+        split_signal_design="48 descriptors;within-class;segment-and-patient-median;bounded swaps;residual gaps disclosed")
+    return PROTOCOL
+
+
+def validate_active_design(frame):
+    if PROTOCOL["version"].startswith("hms-shared-v6"):
+        return validate_v6(frame, design=PROTOCOL["split_constraints"])
+    return validate_v5(frame, design=PROTOCOL["split_constraints"])
+
+
+def use_protocol_v6_hybrid():
+    """Same v6 mapping/metadata rules, separately versioned experimental objective."""
+    use_protocol_v6()
+    PROTOCOL.update(version="hms-shared-v6-hybrid-90-5-5",
+                    loss=copy.deepcopy(HYBRID_LOSS_CONFIG),
+                    validation_metric="unweighted_mean_KL_on_all_validation_rows")
+    return PROTOCOL
 
 
 def file_sha256(path):
@@ -119,6 +156,8 @@ def assert_split_integrity(frame):
 
 def balanced_patient_folds(frame):
     """Create the v5 metadata-only constrained split; consumers load its frozen mapping."""
+    if PROTOCOL["version"].startswith("hms-shared-v6"):
+        raise ValueError("V6 consumers must attach the frozen coordinator mapping; never solve a new split per model")
     return constrained_v5_folds(frame, seed=PROTOCOL["seed"], design=PROTOCOL["split_constraints"])
 
 
@@ -158,7 +197,7 @@ def freeze_or_load_split(frame, directory, *, create=False, expected_sha256=None
             mapping = frame[["label_id"]].assign(fold=balanced_patient_folds(frame))
         joined = _join_split(frame, mapping)
         assert_split_integrity(joined)
-        validate_v5(joined, design=PROTOCOL["split_constraints"])
+        validate_active_design(joined)
         directory.mkdir(parents=True, exist_ok=True)
         mapping.sort_values("label_id").to_csv(csv_path, index=False, lineterminator="\n")
         manifest = {
@@ -172,7 +211,7 @@ def freeze_or_load_split(frame, directory, *, create=False, expected_sha256=None
         manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     joined = _join_split(frame, mapping)
     assert_split_integrity(joined)
-    validate_v5(joined, design=PROTOCOL["split_constraints"])
+    validate_active_design(joined)
     joined["split"] = np.where(joined.fold.eq(0), "test", np.where(joined.fold.eq(1), "val", "train"))
     return joined, manifest
 
@@ -282,6 +321,14 @@ def kl_loss(logits, target_probs):
     if not torch.allclose(q.sum(dim=1), torch.ones(len(q), device=q.device), atol=1e-5):
         raise ValueError("Targets must sum to one")
     return F.kl_div(F.log_softmax(logits.float(), dim=1), q, reduction="batchmean")
+
+
+def early_stopping_update(val_kl, best, bad):
+    """Pure checkpoint-selection rule, shared by all backbones; no model execution."""
+    if not np.isfinite(val_kl):
+        raise ValueError("Validation KL must be finite; do not silently count invalid validation as patience")
+    improved = val_kl < best
+    return (float(val_kl), 0, True) if improved else (best, bad + 1, False)
 
 
 def soft_ce_loss(logits, q):
@@ -572,24 +619,41 @@ def _train_common_impl(model_factory, frame, spec_dir, run_dir, manifest, *, mod
             torch.cuda.reset_peak_memory_stats()
         record_run_event(run_dir, "epoch_start", epoch=epoch, target_epochs=target_epochs)
         model.train()
-        total, count = 0., 0
+        total, objective_total, count = 0., 0., 0
+        component_sums = {key: 0. for key in ("soft_ce", "hard_ce_gated", "focal_gated", "gate_fraction")}
         for step, batch in enumerate(train_loader, 1):
             optimizer.zero_grad(set_to_none=True)
             logits = model(batch["inputs"].to(device))
-            loss = kl_loss(logits, batch["target_probs"].to(device))
+            if isinstance(PROTOCOL["loss"], dict):
+                components = hybrid_loss_components(logits, batch["target_probs"].to(device),
+                    batch["consensus"].to(device), batch["vote_count"].to(device), config=PROTOCOL["loss"])
+                loss = components["loss"]
+                batch_kl = float(components["kl"].detach())
+                values = {key: float(components[key].detach()) for key in component_sums}
+            else:
+                loss = kl_loss(logits, batch["target_probs"].to(device))
+                batch_kl = float(loss.detach())
+                values = {"soft_ce": float(soft_ce_loss(logits.detach(), batch["target_probs"].to(device))),
+                          "hard_ce_gated": 0., "focal_gated": 0., "gate_fraction": 0.}
             loss.backward()
             gradient_norm = torch.nn.utils.clip_grad_norm_(model.parameters(), 5., error_if_nonfinite=True)
             optimizer.step()
-            batch_kl = float(loss.detach())
+            batch_objective = float(loss.detach())
             total += batch_kl * len(logits)
+            objective_total += batch_objective * len(logits)
+            for key in component_sums:
+                component_sums[key] += values[key] * len(logits)
             count += len(logits)
             record_run_event(run_dir, "batch", epoch=epoch, step=step, batches=len(train_loader),
                 examples=count, batch_kl=batch_kl, running_train_kl=total/count,
+                batch_objective=batch_objective, running_train_objective=objective_total/count,
+                loss_components=values,
                 lr=optimizer.param_groups[0]["lr"], gradient_norm=float(gradient_norm.detach()),
                 epoch_seconds=time.perf_counter()-epoch_start)
             if progress_every and (step % progress_every == 0 or step == len(train_loader)):
                 print(f"Epoch {epoch}/{target_epochs} batch {step}/{len(train_loader)} train_KL={total/count:.6f}",flush=True)
-        row = {"epoch": epoch, "train_kl": total/count, "train_rows": count,
+        row = {"epoch": epoch, "train_kl": total/count, "train_objective": objective_total/count,
+               **{f"train_{key}": value/count for key, value in component_sums.items()}, "train_rows": count,
                "lr": optimizer.param_groups[0]["lr"]}
         validation_start = time.perf_counter()
         if stage == "development":
@@ -598,15 +662,14 @@ def _train_common_impl(model_factory, frame, spec_dir, run_dir, manifest, *, mod
             row["val_kl"] = metrics["mean_kl"]
             row.update(val_macro_f1=metrics["macro_f1"], val_balanced_accuracy=metrics["balanced_accuracy_present_classes"],
                        val_accuracy=float(np.trace(metrics["confusion_matrix"])/len(predictions)), val_rows=len(predictions))
-            if row["val_kl"] < best:
-                best, bad, best_epoch = row["val_kl"], 0, epoch
+            best, bad, improved = early_stopping_update(row["val_kl"], best, bad)
+            if improved:
+                best_epoch = epoch
                 best_weights = copy.deepcopy({k: v.detach().cpu() for k, v in model.state_dict().items()})
                 best_predictions, best_metrics = predictions.to_dict(orient="list"), metrics
                 atomic_torch_save(best_weights, run_dir/"best.pt")
                 predictions.to_csv(run_dir/"predictions_val.csv", index=False)
                 (run_dir/"metrics_val.json").write_text(json.dumps(metrics,indent=2),encoding="utf-8")
-            else:
-                bad += 1
         row.update(epoch_seconds=time.perf_counter()-epoch_start,
                    validation_seconds=time.perf_counter()-validation_start if stage=="development" else 0.,
                    peak_gpu_memory_mb=torch.cuda.max_memory_allocated()/1024**2 if device.type=="cuda" else 0.)
@@ -700,6 +763,9 @@ def export_run_evaluation(frame, run_dir):
         "run_id": run_dir.name, "model": config["model_name"], "seed": config["seed"],
         "stage": config["stage"], "split": split, "split_sha256": config["split_sha256"],
         "metadata_sha256": config["metadata_sha256"], "protocol_version": config["protocol"]["version"],
+        "training_loss": (config["protocol"]["loss"].get("name") if isinstance(config["protocol"]["loss"], dict)
+                          else config["protocol"]["loss"]),
+        "loss_config_sha256": json_hash(config["protocol"]["loss"]),
         "rows": len(reference), "patients": int(reference.patient_id.nunique()),
         "mean_kl": metrics["mean_kl"], "accuracy": float((y==yhat).mean()),
         "macro_f1": metrics["macro_f1"],

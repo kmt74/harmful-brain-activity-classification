@@ -1,0 +1,285 @@
+{
+  "model_trained": false,
+  "selection": "metadata-feasible greedy patient swaps; fixed 48-signal-descriptor objective",
+  "seed": 42,
+  "budget_seconds": 120.0,
+  "seconds": 123.29700000002049,
+  "initial_mapping_sha256": "108a90d43382c6a1e10b324595faeac873ab8f7f0019c586ab45716779d94a10",
+  "feature_cache_sha256": "3f890cbd9d266427b8f7c5d5df2723a2a1ff74a1f4ce51eca652f9947c2b1bb4",
+  "metadata_sha256": "27760de7da7a84faf3fd7e858ca8beb318952e4e9998c464ad8073a2fdc2d566",
+  "design": {
+    "holdout_fraction": 0.05,
+    "class_mass_relative_tolerance": 0.02,
+    "holdout_row_relative_tolerance": 0.005,
+    "class_patient_relative_tolerance": 0.6,
+    "max_patient_class_share": 0.35,
+    "patient_length_bins": [
+      0,
+      8,
+      19,
+      47,
+      100,
+      250,
+      1000000000
+    ],
+    "patient_stratum_relative_tolerance": 0.5,
+    "class_conditional_annotation_abs_tolerance": 0.02,
+    "class_conditional_soft_target_abs_tolerance": 0.025,
+    "mean_agreement_abs_tolerance": 0.005,
+    "target_effective_patients_per_class": 10.0,
+    "solver_time_limit_seconds": 240,
+    "solver_strategy": "sequential-holdout-MILP;metadata-warm-start;first-feasible;no-model-scores"
+  },
+  "accepted_swaps": 339,
+  "before_max_abs_smd": 1.1523174549632054,
+  "after_max_abs_smd": 0.9969239843969193,
+  "after_median_abs_smd": 0.09553352442746235,
+  "after_above_point2": 394,
+  "metadata_criteria_passed": 63,
+  "candidate_mapping_sha256": "744f66cf3b41009694e27ec09accc04e727c7f938f79b77603154ec619aa3099",
+  "history": [
+    {
+      "seconds": 0.25,
+      "accepted_swaps": 10,
+      "max_abs_smd": 1.1523174549632054,
+      "objective": 1.182575083691926
+    },
+    {
+      "seconds": 0.48399999999674037,
+      "accepted_swaps": 20,
+      "max_abs_smd": 1.1091064576353578,
+      "objective": 1.137113542268482
+    },
+    {
+      "seconds": 0.7650000000139698,
+      "accepted_swaps": 30,
+      "max_abs_smd": 1.1091064576353578,
+      "objective": 1.1365943973491908
+    },
+    {
+      "seconds": 1.1560000000172295,
+      "accepted_swaps": 40,
+      "max_abs_smd": 1.1091064576353578,
+      "objective": 1.1363398208369229
+    },
+    {
+      "seconds": 1.4679999999934807,
+      "accepted_swaps": 50,
+      "max_abs_smd": 1.1091064576353578,
+      "objective": 1.136195579524896
+    },
+    {
+      "seconds": 1.7650000000139698,
+      "accepted_swaps": 60,
+      "max_abs_smd": 1.1091064576353578,
+      "objective": 1.1361347581849062
+    },
+    {
+      "seconds": 2.1089999999967404,
+      "accepted_swaps": 70,
+      "max_abs_smd": 1.0831797770941753,
+      "objective": 1.1095420998594994
+    },
+    {
+      "seconds": 2.5929999999934807,
+      "accepted_swaps": 80,
+      "max_abs_smd": 1.0831797770941753,
+      "objective": 1.1094524246809416
+    },
+    {
+      "seconds": 3.2339999999967404,
+      "accepted_swaps": 90,
+      "max_abs_smd": 1.0831797770941753,
+      "objective": 1.1092440173818927
+    },
+    {
+      "seconds": 3.7030000000377186,
+      "accepted_swaps": 100,
+      "max_abs_smd": 1.0831797770941753,
+      "objective": 1.1088441509587692
+    },
+    {
+      "seconds": 4.328000000037719,
+      "accepted_swaps": 110,
+      "max_abs_smd": 1.0831797770941753,
+      "objective": 1.1087687549119696
+    },
+    {
+      "seconds": 4.98399999999674,
+      "accepted_swaps": 120,
+      "max_abs_smd": 1.0831797770941753,
+      "objective": 1.1087069443203905
+    },
+    {
+      "seconds": 5.51500000001397,
+      "accepted_swaps": 130,
+      "max_abs_smd": 1.0831797770941753,
+      "objective": 1.108678576583525
+    },
+    {
+      "seconds": 6.217999999993481,
+      "accepted_swaps": 140,
+      "max_abs_smd": 1.0746596465261147,
+      "objective": 1.1000472607326566
+    },
+    {
+      "seconds": 7.0,
+      "accepted_swaps": 150,
+      "max_abs_smd": 1.0746596465261147,
+      "objective": 1.1000429878878213
+    },
+    {
+      "seconds": 7.75,
+      "accepted_swaps": 160,
+      "max_abs_smd": 1.0746596465261147,
+      "objective": 1.1000325903103585
+    },
+    {
+      "seconds": 9.84299999999348,
+      "accepted_swaps": 170,
+      "max_abs_smd": 1.0746596465261147,
+      "objective": 1.1000137236656924
+    },
+    {
+      "seconds": 11.203000000037719,
+      "accepted_swaps": 180,
+      "max_abs_smd": 1.0746596465261147,
+      "objective": 1.1000099169627764
+    },
+    {
+      "seconds": 11.937000000034459,
+      "accepted_swaps": 190,
+      "max_abs_smd": 1.0746596465261147,
+      "objective": 1.100005120128386
+    },
+    {
+      "seconds": 13.625,
+      "accepted_swaps": 200,
+      "max_abs_smd": 1.0746596465261147,
+      "objective": 1.10000338525935
+    },
+    {
+      "seconds": 15.125,
+      "accepted_swaps": 210,
+      "max_abs_smd": 1.0746596465261147,
+      "objective": 1.0999955879974401
+    },
+    {
+      "seconds": 15.812000000034459,
+      "accepted_swaps": 220,
+      "max_abs_smd": 1.0746596465261147,
+      "objective": 1.099980926583017
+    },
+    {
+      "seconds": 20.25,
+      "accepted_swaps": 230,
+      "max_abs_smd": 1.0746596465261147,
+      "objective": 1.099945192446043
+    },
+    {
+      "seconds": 21.75,
+      "accepted_swaps": 240,
+      "max_abs_smd": 0.9969239843969198,
+      "objective": 1.0207731420193074
+    },
+    {
+      "seconds": 23.5,
+      "accepted_swaps": 250,
+      "max_abs_smd": 0.9969239843969198,
+      "objective": 1.0207711803969401
+    },
+    {
+      "seconds": 24.875,
+      "accepted_swaps": 260,
+      "max_abs_smd": 0.9969239843969198,
+      "objective": 1.02077015139978
+    },
+    {
+      "seconds": 26.39000000001397,
+      "accepted_swaps": 270,
+      "max_abs_smd": 0.9969239843969198,
+      "objective": 1.0207025522423248
+    },
+    {
+      "seconds": 27.67200000002049,
+      "accepted_swaps": 280,
+      "max_abs_smd": 0.9969239843969198,
+      "objective": 1.0206865479542864
+    },
+    {
+      "seconds": 34.20300000003772,
+      "accepted_swaps": 290,
+      "max_abs_smd": 0.9969239843969198,
+      "objective": 1.020671269795181
+    },
+    {
+      "seconds": 34.57800000003772,
+      "accepted_swaps": 300,
+      "max_abs_smd": 0.9969239843969198,
+      "objective": 1.0206496182925586
+    },
+    {
+      "seconds": 35.23399999999674,
+      "accepted_swaps": 310,
+      "max_abs_smd": 0.9969239843969198,
+      "objective": 1.0206256720491234
+    },
+    {
+      "seconds": 35.84299999999348,
+      "accepted_swaps": 320,
+      "max_abs_smd": 0.9969239843969198,
+      "objective": 1.0205953130597085
+    },
+    {
+      "seconds": 43.31200000003446,
+      "accepted_swaps": 330,
+      "max_abs_smd": 0.9969239843969198,
+      "objective": 1.0205854128755842
+    }
+  ],
+  "splits": {
+    "test": {
+      "rows": 5362,
+      "patients": 98
+    },
+    "train": {
+      "rows": 96106,
+      "patients": 1754
+    },
+    "val": {
+      "rows": 5332,
+      "patients": 98
+    }
+  },
+  "full_distribution_equivalence_proven": false,
+  "signal_used_to_design_split": true,
+  "candidate_only": false,
+  "fold_sha256": "80e50c2a8ca2503cab1f42cd19aa2246b690dd8d7334dc4af85bbaaccc7be39b",
+  "preflight": {
+    "status": "PASS",
+    "scope": "metadata_all_rows;bounded_train_val_signal_checks",
+    "rows": 106800,
+    "metadata_criteria_passed": 63,
+    "fresh_windows_checked": 64,
+    "published_raw_hashes_verified": true,
+    "normalized_hash_matches": 64,
+    "loss_formula_absolute_error": 4.8332954083463164e-08,
+    "model_executed": false,
+    "test_signals_loaded": false,
+    "synthetic": false,
+    "limit": "Passing metadata tolerances and sampled windows does not prove identical joint distributions."
+  },
+  "primary_metadata_constraints_passed": true,
+  "training_loss": {
+    "name": "kl_gated_hard_ce_focal_v1",
+    "kl_weight": 1.0,
+    "hard_ce_weight": 0.1,
+    "focal_weight": 0.05,
+    "focal_gamma": 2.0,
+    "min_consensus_probability": 0.8,
+    "min_votes": 10,
+    "auxiliary_reduction": "mean_over_entire_batch",
+    "soft_ce_role": "diagnostic_only_same_gradient_as_kl"
+  },
+  "loss_status": "experimental_not_trained;validation_KL_unchanged"
+}

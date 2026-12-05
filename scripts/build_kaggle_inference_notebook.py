@@ -29,7 +29,7 @@ add("markdown",'''
 
 Notebook chỉ nạp trọng số đã train và xuất `submission.csv`; không train, không đọc nhãn test,
 không tạo điểm KL/F1 giả. Chấp nhận output Small CNN v3, v4 hoặc v5 có preprocessing/class order tương thích.
-Điểm v3 và v4 phải ghi đúng model/version; bảng so sánh nội bộ v5 chỉ dùng model train mới trên v5.
+Điểm v3 và v4 phải ghi đúng model/version; bảng so sánh nội bộ v5 chỉ dùng model train mới đúng phiên bản split đang đánh giá.
 
 1. Import notebook này. Add Input competition HMS và output của notebook train đã hoàn tất.
 2. Giữ Internet OFF; bật GPU nếu có. `MODEL_RUN_DIR=None` tự tìm khi chỉ có một run Small CNN phù hợp.

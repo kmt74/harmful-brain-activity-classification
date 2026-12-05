@@ -1,0 +1,18 @@
+{
+  "loss_config": {
+    "name": "kl_gated_hard_ce_focal_v1",
+    "kl_weight": 1.0,
+    "hard_ce_weight": 0.1,
+    "focal_weight": 0.05,
+    "focal_gamma": 2.0,
+    "min_consensus_probability": 0.8,
+    "min_votes": 10,
+    "auxiliary_reduction": "mean_over_entire_batch",
+    "soft_ce_role": "diagnostic_only_same_gradient_as_kl"
+  },
+  "model_trained": false,
+  "effectiveness_validated": false,
+  "selection_metric": "val_kl",
+  "gate_audited_on": "train_and_validation_metadata_only",
+  "config_status": "initial_experimental_settings"
+}

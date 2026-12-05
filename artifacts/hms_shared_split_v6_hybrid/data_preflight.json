@@ -1,0 +1,14 @@
+{
+  "status": "PASS",
+  "scope": "metadata_all_rows;bounded_train_val_signal_checks",
+  "rows": 106800,
+  "metadata_criteria_passed": 63,
+  "fresh_windows_checked": 64,
+  "published_raw_hashes_verified": true,
+  "normalized_hash_matches": 64,
+  "loss_formula_absolute_error": 4.8332954083463164e-08,
+  "model_executed": false,
+  "test_signals_loaded": false,
+  "synthetic": false,
+  "limit": "Passing metadata tolerances and sampled windows does not prove identical joint distributions."
+}

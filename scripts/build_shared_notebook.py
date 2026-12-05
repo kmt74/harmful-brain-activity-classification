@@ -8,7 +8,7 @@ import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
 cells = []
-OFFICIAL_DIR = ROOT / "artifacts/hms_shared_split_v5"
+OFFICIAL_DIR = ROOT / "artifacts/hms_shared_split_v6_hybrid"
 OFFICIAL = None
 if (OFFICIAL_DIR/"split_manifest.json").is_file() and (OFFICIAL_DIR/"train_folds.csv").is_file():
     audit_status = None
@@ -19,6 +19,7 @@ if (OFFICIAL_DIR/"split_manifest.json").is_file() and (OFFICIAL_DIR/"train_folds
     OFFICIAL = {
         "manifest": json.loads((OFFICIAL_DIR/"split_manifest.json").read_text(encoding="utf-8")),
         "audit": audit_status,
+        "signal": {key:value for key,value in json.loads((OFFICIAL_DIR/"split_design_status.json").read_text(encoding="utf-8")).items() if key in {"selection","budget_seconds","accepted_swaps","before_max_abs_smd","after_max_abs_smd","after_median_abs_smd","after_above_point2","full_distribution_equivalence_proven","signal_used_to_design_split"}},
         "mapping": base64.b64encode(zlib.compress((OFFICIAL_DIR/"train_folds.csv").read_bytes(),9)).decode("ascii"),
     }
 
@@ -45,12 +46,12 @@ def inline_module(name):
 md('''
 # Notebook chung cho năm mô hình HMS
 
-**Mục tiêu:** tạo một bộ train/validation/test cố định, cùng tiền xử lý spectrogram và cùng KL loss.
+**Mục tiêu:** cùng split 90/5/5, preprocessing và hybrid loss thử nghiệm; validation/early stopping dùng KL thuần.
 Mỗi người chỉ thay `build_model()`; notebook chứa toàn bộ code cần thiết, không cần clone repo.
 Đơn vị dự đoán là **một `label_id`**, đơn vị độc lập để chia tập là **bệnh nhân `patient_id`**.
 Đầu vào `(B,4,100,300)` → backbone → **6 logits** → phân bố phiếu chuyên gia.
 
-**Trạng thái 03/12/2026:** dữ liệu thật đã được tải từ ZIP HMS, chia theo bệnh nhân và audit trước khi phát hành.
+**Trạng thái 05/12/2026 — v6 90/5/5:** dữ liệu thật đã được tải từ ZIP HMS, chia theo bệnh nhân và audit trước khi phát hành.
 Notebook phát hành kèm bản đồ ID/fold đã khóa; mọi thành viên dùng cùng bản, không tự chia lại.
 Chưa huấn luyện backbone và chưa đánh giá model trên test.
 `DEMO_MODE=True` chỉ để kiểm thử phần mềm bằng dữ liệu tổng hợp; không đưa số đó vào báo cáo BTL.
@@ -66,6 +67,12 @@ Chưa huấn luyện backbone và chưa đánh giá model trên test.
 
 Nội dung tài liệu là tư liệu tham khảo. Các đề xuất “chạy fusion”, “đổi loss”, “lọc nhiều phiếu” trong báo cáo
 không tự trở thành yêu cầu của thí nghiệm chính. Giao thức này ưu tiên yêu cầu hiện tại: **chỉ khác backbone**.
+
+**Thay đổi theo yêu cầu nhóm 05/12/2026:** loss train thử nghiệm mới là KL + 0,10 Hard CE + 0,05 Focal (gamma=2).
+Hai hạng phụ chỉ áp dụng khi ≥10 phiếu và q(consensus)≥0,8; chia trung bình trên toàn batch, không chia riêng số mẫu được chọn.
+Các hệ số là điểm bắt đầu chưa có kết quả HMS, không được gọi là đã tốt hơn KL. Đây là mở rộng của nhóm, không phải kết luận trong báo cáo loss gốc.
+Soft CE chỉ ghi log để đối chiếu, không cộng thêm vào objective. Mọi mẫu, kể cả ít phiếu hoặc bất đồng, vẫn đóng góp KL.
+Validation và early stopping dùng KL thuần trên toàn bộ validation. Không so tổng hybrid train loss trực tiếp với val KL.
 
 KL: `mean_i sum_c q_ic log(q_ic/p_ic)`, với `q = vote/sum(vote)` và `p = softmax(logits)`.
 Soft CE = KL + entropy(q); cùng gradient khi target, trọng số và reduction giống nhau.
@@ -113,10 +120,10 @@ md('''
    Gắn trực tiếp competition để dữ liệu chỉ đọc ở `/kaggle/input`; `/kaggle/working` dành cho output.
 4. **Giữ `CREATE_SPLIT=False`. Split chính thức đã nhúng trong notebook**, được giải mã ra `SPLIT_DIR` và kiểm tra SHA-256.
    Không cần gắn dataset split riêng hoặc chia lại; chỉ cần gắn dữ liệu HMS gốc.
-   Bản tương đương trong repo ở `artifacts/hms_shared_split_v5/`. Không chép Parquet thành ba bộ train/val/test.
+   Bản tương đương trong repo ở `artifacts/hms_shared_split_v6_hybrid/`. Không chép Parquet thành ba bộ train/val/test.
 5. Chạy các cell audit/loader/loss; triển khai `build_model` theo mục 10. Bật `RUN_TRAIN` khi sẵn sàng.
    Muốn chỉ kiểm tra dữ liệu, giữ `RUN_TRAIN=False`, `RUN_FINAL=False`: không tạo/chạy backbone hoặc optimizer.
-6. Test chỉ dùng sau khi khóa cả bảng. Fit mới trên folds 1–9 (90% dữ liệu), số epoch lấy từ lần development đã chốt;
+6. Test chỉ dùng sau khi khóa cả bảng. Fit mới trên folds 1–9 (95% dữ liệu), số epoch lấy từ lần development đã chốt;
    không early stopping trên test. Không dùng test Kaggle thiếu nhãn để tính điểm nội bộ.
 
 Thư viện: Python 3.10+, numpy, pandas, pyarrow, scikit-learn, matplotlib, torch.
@@ -136,10 +143,10 @@ import os
 DEMO_MODE = False
 DATA_ROOT = None  # ví dụ Path(r"D:/HMS") hoặc /kaggle/input/...; None = tìm HMS trên Kaggle
 CREATE_SPLIT = False  # đã có split chính thức; cả năm người giữ False
-SPLIT_DIR = Path("/kaggle/working/hms_shared_split_v5" if Path("/kaggle").exists() else "runs/hms_shared_split_v5")
+SPLIT_DIR = Path("/kaggle/working/hms_shared_split_v6_hybrid" if Path("/kaggle").exists() else "runs/hms_shared_split_v6_hybrid")
 EXPECTED_SPLIT_SHA256 = OFFICIAL_EXPECTED_SHA256  # đã pin trong bản phát hành
 EXISTING_FOLDS = None  # Path tới fold chính thức nếu nhóm đã chốt trước đó
-OUT_DIR = Path("/kaggle/working/hms_shared_outputs_v5" if Path("/kaggle").exists() else "runs/hms_shared_outputs_v5")
+OUT_DIR = Path("/kaggle/working/hms_shared_outputs_v6_hybrid" if Path("/kaggle").exists() else "runs/hms_shared_outputs_v6_hybrid")
 RUN_FULL_SIGNAL_AUDIT = False  # full audit đã làm chung; True nếu muốn chạy lại ở máy này
 RUN_TRAIN = False
 RUN_FINAL = False
@@ -165,63 +172,48 @@ Kênh hằng hoặc toàn lỗi thành 0; audit phải báo tần suất những
 Đây là chuẩn hóa **từng mẫu**, tính từ chính input của mẫu đó, có thể áp dụng lúc suy luận, không fit từ tập test.
 Nếu đổi sang chuẩn hóa toàn tập, mọi tham số phải fit chỉ trên train rồi đóng băng. Giữ nguyên phương pháp cho cả năm người.
 ''')
-for name in ("constants", "targets", "evaluation", "spectrogram_dataset", "split_design", "split_design_v5"):
+for name in ("constants", "targets", "evaluation", "spectrogram_dataset", "split_design", "split_design_v5", "split_design_v6", "losses"):
     code(inline_module(name))
 md('''
-## 5. Split v5 — cân bệnh nhân và chất lượng nhãn trong từng lớp
+## 5. Split v6 — 90% train / 5% validation / 5% test theo bệnh nhân
 
-V5 sửa hai hạn chế phát hiện khi kiểm chứng v4: số đoạn trung vị mỗi bệnh nhân train/val/test là 21/8/7,
-LPD có ≥10 phiếu tương ứng 46,7%/71,2%/54,6%. Cân histogram lớp toàn cục không đủ cân chất lượng nhãn.
-V3/v4 được lưu nguyên ở notebooks/archive/. V5 là thiết kế metadata-only, không chọn theo điểm model/Kaggle.
-
-Một bệnh nhân nguyên vẹn thuộc đúng một tập; kiểm tra thêm EEG ID và spectrogram ID.
-Mỗi holdout 10% số bệnh nhân và khoảng 9,95–10,05% số đoạn. Các ràng buộc được ghi trước khi giải:
-
-- Lượng mỗi lớp hard, soft mass, nhóm số phiếu/đồng thuận toàn cục trong ±2% tương đối
-  quanh lượng mục tiêu 10%; số bệnh nhân mỗi lớp trong ±40% tương đối; top-1 không vượt 35% số đoạn của lớp.
-- Bổ sung **trong từng lớp**: tỷ lệ ≥10 phiếu và ba nhóm max(q) (<0.6, 0.6–0.9, ≥0.9) lệch tối đa
-  2 điểm phần trăm so với toàn bộ lớp. Đây là tỷ lệ trên đoạn, không giả định các đoạn độc lập.
-- Cân số bệnh nhân trong các nhóm số đoạn 1–8, 9–19, 20–47, 48–100, 101–250, >250,
-  với sai số ±25% tương đối quanh lượng mục tiêu (có floor/ceil cho nhóm nhỏ).
-- Soft targets trung bình **trong từng lớp** lệch tối đa 2,5 điểm phần trăm so với toàn lớp;
-  agreement trung bình toàn tập lệch tối đa 0,5 điểm phần trăm.
-- Tăng mức phân tán của mỗi lớp: N hiệu dụng theo trọng số đoạn = (sum n_i)^2 / sum n_i^2 ≥10
-  trong mỗi holdout HMS; fixture nhỏ dùng min(10, một nửa số bệnh nhân mục tiêu của lớp).
-  Đây là chỉ số tập trung trọng số, không phải chứng minh có đúng bấy nhiêu quan sát độc lập.
-
-Thiết kế được thắt lại sau yêu cầu so sánh từng cặp tập; các thử nghiệm chỉ dùng metadata.
-Các ràng buộc phụ về số bệnh nhân/lớp và nhóm độ dài được nới so với thử nghiệm ban đầu để ưu tiên
-phân phối hard/soft/annotation trong từng lớp; vẫn giữ độc lập bệnh nhân, trần tập trung và N hiệu dụng ≥10.
-Solver MILP tuần tự test rồi validation, seed 42, warm start metadata và dừng ở nghiệm khả thi đầu tiên.
-Không dùng điểm model hoặc đặc trưng tín hiệu để chọn mapping. Ngân sách 240 giây mỗi holdout;
-các lần thử chưa có nghiệm và lần sửa cách giải được ghi trong báo cáo, không coi timeout là chứng minh bất khả thi.
-Thành viên **không chạy lại solver**, chỉ nạp mapping/checksum nhúng trong notebook.
+Bản phát hành 05/12/2026. Giữ nguyên bệnh nhân; kiểm tra độc lập EEG/spectrogram ID và exact-window hash.
+Fold 0 là test, fold 1 là validation; folds 2–9 là tám nhóm lưu trữ bên trong train 90%, **không phải tám lượt CV**.
+Chỉ train một model development cho mỗi người. Mapping đã nhúng, giữ `CREATE_SPLIT=False`.
 
 | Phần | Mẫu | Bệnh nhân | Tỷ lệ |
 |---|---:|---:|---:|
-| Train | 85.410 | 1.560 | 79,972% |
-| Validation | 10.733 | 195 | 10,050% |
-| Test nội bộ | 10.657 | 195 | 9,978% |
+| Train | theo manifest | theo manifest | ~90% |
+| Validation | theo manifest | theo manifest | ~5% |
+| Test nội bộ | theo manifest | theo manifest | ~5% |
 
-Các bảng audit trong notebook và reports/split_distribution_20261203/ báo số thực tế cho từng tập,
-bao gồm so sánh từng cặp train–val, train–test, val–test. Đã đọc toàn bộ 106.800 cửa sổ để kiểm tra
-48 đặc trưng mô tả và hash nội dung; không chấm backbone trên test trong quá trình kiểm chứng.
-Phân phối tín hiệu vẫn có thể khác ở những nhóm bệnh nhân nhỏ. Không suy từ histogram nhãn đẹp ra P(X,Y) giống hệt nhau.
-Bệnh nhân vượt trần số đoạn của lớp bị giữ trong train, nên test không đại diện mọi độ dài bản ghi cực lớn.
+Chọn membership bằng metadata và 48 đặc trưng tín hiệu (toàn bộ/trong từng lớp, theo đoạn/trung vị bệnh nhân),
+không dùng dự đoán model hay điểm KL/F1. Đây là benchmark nội bộ được cân có chủ đích, không phải test ngoài độc lập.
+Cân hard/soft label, số phiếu và agreement theo lớp; trần chi phối một bệnh nhân/lớp 35%, N hiệu dụng ≥10
+ở holdout. Các điều kiện phụ số bệnh nhân/lớp ±60%, strata độ dài ±50% quanh mục tiêu, có floor/ceil.
+Chỉ số N hiệu dụng mô tả mức tập trung đoạn, không xác nhận số quan sát độc lập hoặc đủ lực thống kê.
 
-Fold 0=test, fold 1=validation. Fold 2–9 chỉ là SGKF8 bên trong train để tương thích loader, không phải tám kết quả CV.
-Validation chọn checkpoint; test chỉ mở sau khi chốt cả năm cấu hình. V5 phải train mới từ đầu vì checkpoint v3/v4
-đã nhìn thấy một phần bệnh nhân test v5. Nếu đủ GPU, thêm CV theo bệnh nhân trong pool 90% phát triển và báo biến thiên.
-Matching các thống kê đã kiểm tra không bảo đảm validation loss giảm hay loại trừ mọi nguồn domain shift chưa đo được.
+Tín hiệu vẫn có khác biệt; bảng trạng thái ở mục 6 ghi mức lệch thực tế. Không cam kết P(X,Y) giống hệt nhau,
+không tuyên bố đã đạt mục tiêu |SMD|≤0,2 ở mọi đặc trưng và không cam kết không overfitting.
+Mapping v3/v4/v5 và notebook cũ giữ trong archive. **V6 phải train mới**, không resume trọng số cũ:
+checkpoint cũ đã nhìn thấy một số bệnh nhân test mới. Train lại không xóa lịch sử phát triển này; phải báo giới hạn.
+
+**Quy ước bắt buộc cho cả năm người:** validation sau mỗi epoch với eval/no_grad, chọn `best.pt` theo
+KL validation thấp nhất, early stopping khi 4 epoch liên tiếp không cải thiện, tối đa 15 epoch.
+Không thay early stopping riêng cho một backbone hoặc dùng test để chọn epoch/cấu hình.
+Sau khi khóa cả bảng, final fit mới trên 95% (folds 1–9), số epoch chốt từ validation, rồi đánh giá test đã khóa.
 ''')
-code(inline_module("shared_protocol"))
+code(inline_module("shared_protocol") + "\nuse_protocol_v6_hybrid()")
 code("OFFICIAL_MANIFEST = " + repr(OFFICIAL["manifest"] if OFFICIAL else None) + "\n" +
      "OFFICIAL_AUDIT = " + repr(OFFICIAL["audit"] if OFFICIAL else None) + "\n" +
+     "OFFICIAL_SIGNAL_BALANCE = " + repr(OFFICIAL["signal"] if OFFICIAL else None) + "\n" +
      "OFFICIAL_MAPPING_ZLIB = " + repr(OFFICIAL["mapping"] if OFFICIAL else None), "official-split")
 code('''
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 if DEMO_MODE:
     print("DỮ LIỆU TỔNG HỢP — CHỈ KIỂM THỬ CODE, KHÔNG PHẢI HMS")
+    PROTOCOL.clear()
+    PROTOCOL.update(copy.deepcopy(LEGACY_PROTOCOL_V5))
     DATA_ROOT = make_demo_data(OUT_DIR / "synthetic_data")
     # Demo có namespace riêng, không ghi đè split thật.
     SPLIT_DIR = OUT_DIR / "synthetic_split"
@@ -265,14 +257,10 @@ Không cần “cân bằng tuyệt đối” số mẫu sáu lớp giữa các 
 Không undersample/oversample trước chia; bảng chính dùng toàn bộ dòng hợp lệ, shuffle train, không sampler cân lớp.
 Phân bố phiếu trung bình theo đoạn khác tỷ lệ tổng phiếu toàn tập; notebook báo cả hai để tránh nhầm.
 
-**Kiểm tra bổ sung 03/12/2026, không train model:** 106.800 mẫu không trùng ID bệnh nhân/EEG/spectrogram
-giữa ba tập; 63 tiêu chí metadata đều đạt. Chênh nhãn cứng/nhãn mềm lớn nhất giữa hai tập là 0,6306/0,5386
-điểm phần trăm. Cache toàn bộ dữ liệu không có exact-window hash trùng qua tập. Đây là kết quả kiểm chứng
-nguồn dữ liệu lúc phát hành, không phải kết quả quét toàn bộ tín hiệu trong phiên Kaggle của bạn.
-
-**Vẫn còn lệch tín hiệu:** 48 đặc trưng × toàn bộ/sáu lớp × ba cặp × hai đơn vị (đoạn/trung vị bệnh nhân)
-cho 2.016 so sánh, |SMD| lớn nhất 0,7155. Không thể khẳng định ba tập cùng phân phối hoàn toàn hoặc cam kết
-validation loss sẽ giảm. Không chọn lại split dựa trên điểm model. Log KL cũ được gửi là v3, không phải v5.
+**V6 đã cân cả nhãn và tín hiệu khi chọn split.** Trạng thái tín hiệu công bố được in bên dưới;
+63 tiêu chí metadata giữa ba cặp phải đạt. Các số này không phải model score và không bảo đảm hoàn toàn cùng phân phối.
+Cache audit toàn bộ 106.800 cửa sổ được xác minh checksum; phiên Kaggle đọc lại 64 cửa sổ train/validation.
+Log v3/v5 cũ phải giữ đúng nhãn phiên bản, không ghép vào bảng kết quả v6.
 ''')
 code('''
 audit = split_audit(frame)
@@ -283,6 +271,8 @@ display(coverage)
 pairwise = pairwise_distribution_audit(frame)
 pairwise.to_csv(OUT_DIR / "pairwise_design_acceptance.csv",index=False)
 display(pairwise)
+display(OFFICIAL_SIGNAL_BALANCE)
+print("Residual signal differences remain; see published max/median SMD. Test is locked.")
 assert pairwise.within_design_tolerance.all(), "Các tập chưa đạt ngưỡng cân bằng metadata chung"
 print("PASS các ngưỡng metadata từng cặp; không phải bằng chứng toàn bộ P(X,Y) giống hệt nhau")
 display(audit)
@@ -392,6 +382,14 @@ assert batch["inputs"].shape[1:] == (4,100,300)
 assert torch.isfinite(batch["inputs"]).all()
 assert torch.allclose(batch["target_probs"].sum(dim=1),torch.ones(len(batch["label_id"])),atol=1e-5)
 print({k:tuple(v.shape) for k,v in batch.items()})
+if isinstance(PROTOCOL["loss"], dict):
+    with torch.inference_mode():
+        check_logits = torch.linspace(-1,1,len(batch["label_id"])*6).reshape(-1,6)
+        loss_check = hybrid_loss_components(check_logits,batch["target_probs"],batch["consensus"],batch["vote_count"],config=PROTOCOL["loss"])
+    loss_preflight = {"scope":"literal_logits_real_targets_no_model", "config":PROTOCOL["loss"],
+                     "components":{k:float(v) for k,v in loss_check.items()}}
+    (OUT_DIR/"loss_preflight.json").write_text(json.dumps(loss_preflight,indent=2),encoding="utf-8")
+    display(loss_preflight)
 if RUN_TRAIN:
     print(loss_smoke_test())  # gradient trên logits cố định, không cập nhật model
 else:
@@ -424,7 +422,9 @@ Khởi tạo từ đầu, không tải HMS pretrained hoặc checkpoint đã nh�
 Với timm, giao diện thường là `timm.create_model(MODEL_NAME, pretrained=False, in_chans=4, num_classes=6)`;
 phải kiểm tra forward trước, notebook không cam kết các phiên bản thư viện đều hỗ trợ mọi tên.
 
-Train loop dưới đây dùng chung KL, optimizer, clip gradient, seed, epoch và lưu checkpoint.
+Train loop dùng chung hybrid objective, optimizer, clip gradient, seed, epoch và lưu checkpoint.
+`train_objective` là tổng hybrid; `train_kl`, `train_soft_ce`, `train_hard_ce_gated`, `train_focal_gated`
+và `train_gate_fraction` ghi riêng từng thành phần. `val_kl` vẫn là metric KL thuần, không cộng hạng phụ.
 `train_kl` là loss online qua các batch có trọng số đang thay đổi; `val_kl` đo tại checkpoint cuối epoch.
 Không coi chênh lệch hai số là phép so sánh train/validation tại cùng checkpoint. Validation tăng có thể
 phản ánh overfitting hoặc chênh lệch chưa đo; chỉ đường loss không đủ kết luận split sai. Dùng `best.pt`
@@ -458,7 +458,7 @@ md('''
 ## 11. Fit cuối và test nội bộ
 
 Sau khi cả năm đã chốt kiến trúc/cấu hình bằng validation, bật `RUN_FINAL`, đặt `FINAL_EPOCHS`
-bằng số epoch đã khóa. Hàm khởi tạo model mới và fit **folds 1–9 (90%)**; không dùng checkpoint development tiếp tục train.
+bằng số epoch đã khóa. Hàm khởi tạo model mới và fit **folds 1–9 (95%)**; không dùng checkpoint development tiếp tục train.
 Sau đó `UNLOCK_TEST=True` mới đọc test vào loader. Dùng test đúng một đợt báo cáo cho cả năm mô hình đã chốt;
 không chọn mô hình rồi chạy lại hyperparameter dựa trên test. Model lựa chọn chính được xác định bằng validation.
 Test có thể báo bảng cả năm; nếu bảng test đổi thứ tự hạng, vẫn báo trung thực và không tuning lại.
@@ -567,7 +567,7 @@ display(status)
 notebook = {"cells":cells,"metadata":{"kernelspec":{"display_name":"Python 3","language":"python","name":"python3"},
              "language_info":{"name":"python","version":"3.11"}},"nbformat":4,"nbformat_minor":5}
 if OFFICIAL is None:
-    raise FileNotFoundError("Freeze and audit the v5 bundle before building release notebooks")
+    raise FileNotFoundError("Freeze and audit the v6 bundle before building release notebooks")
 release_audit = __import__("csv").DictReader((OFFICIAL_DIR/"split_audit.csv").open(encoding="utf-8"))
 release_rows = {r["split"]: r for r in release_audit}
 for cell in cells:

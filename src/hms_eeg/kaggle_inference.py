@@ -1,4 +1,4 @@
-"""Label-free HMS competition inference for Tien's saved Small CNN (v3 or v4)."""
+"""Label-free HMS competition inference for Tien's saved Small CNN (v3/v4/v5/v6/v6-hybrid with compatible preprocessing)."""
 import hashlib
 import json
 from pathlib import Path

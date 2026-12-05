@@ -1,3 +1,5 @@
+> Bản hiện hành: [v6 90/5/5 và early stopping chung](PROTOCOL_V6.md). Các số chia tập v3/v5 bên dưới là lịch sử rà soát, không phải mapping hiện hành.
+
 # Giao thức chung và đối chiếu các báo cáo HMS
 
 Ngày rà soát 30/11/2026. Yêu cầu hiện tại là năm thành viên chạy năm backbone trên cùng dữ liệu, preprocessing và loss. Notebook chính là [00_shared_hms_pipeline.ipynb](../notebooks/00_shared_hms_pipeline.ipynb), tự chứa mã để chạy trên Kaggle hoặc máy cá nhân.
