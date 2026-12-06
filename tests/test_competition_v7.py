@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import zipfile
+import zlib
 from pathlib import Path
 
 import numpy as np
@@ -18,6 +19,14 @@ from hms_eeg.competition_support import (stage_rows, mask_spectrogram, competiti
                                          check_submission, mean_submission, V7SpectrogramDataset)
 from hms_eeg.constants import VOTE_COLUMNS
 from hms_eeg import competition_support as support
+from hms_eeg.notebook_support import notebook_logging
+
+
+def embedded_ready(book):
+    payload="".join(next(c for c in book["cells"] if "official-split" in c["metadata"].get("tags",[]))["source"])
+    packed=ast.literal_eval(next(n.value for n in ast.walk(ast.parse(payload)) if isinstance(n,ast.Assign)
+        and any(isinstance(t,ast.Name) and t.id=="SUBMISSION_NOTEBOOK_ZLIB" for t in n.targets)))
+    return json.loads(zlib.decompress(base64.b64decode(packed)).decode("utf-8"))
 
 
 @pytest.fixture
@@ -95,6 +104,14 @@ def test_validation_and_competition_have_identical_unaugmented_views(v7, tmp_pat
     assert torch.equal(ds[0]["inputs"], ds[0]["inputs"])
 
 
+def test_sample_failure_reports_ids_offset_and_preserves_original_error(v7,tmp_path):
+    metadata,_=tiny_metadata()
+    ds=V7SpectrogramDataset(metadata.iloc[:1],tmp_path,protocol=v7,training=False)
+    with pytest.raises(RuntimeError,match="label_id=0.*eeg_id=10.*spectrogram_id=1000.*offset=0") as error:
+        ds[0]
+    assert isinstance(error.value.__cause__,FileNotFoundError)
+
+
 def probability_frame(ids, p):
     result = pd.DataFrame(p, columns=VOTE_COLUMNS)
     result.insert(0, "eeg_id", ids)
@@ -169,9 +186,7 @@ def test_hidden_submit_uses_current_metadata_not_one_row_public_template(v7, tmp
         "atomic_json": shared.atomic_json, "file_sha256": shared.file_sha256, "display": lambda *a: None}
     if ready_offline:
         book=json.loads((Path(__file__).resolve().parents[1]/"notebooks/01_tien_small_cnn.ipynb").read_text(encoding="utf-8"))
-        payload="".join(next(c for c in book["cells"] if "official-split" in c["metadata"].get("tags",[]))["source"])
-        ready=json.loads(ast.literal_eval(next(n.value for n in ast.parse(payload).body
-            if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=="SUBMISSION_NOTEBOOK_JSON" for t in n.targets))))
+        ready=embedded_ready(book)
         config={}
         exec("".join(ready["cells"][1]["source"]),config)
         assert config["MODE"]=="submit" and not config["PACK_OUTPUT"]
@@ -252,9 +267,7 @@ def test_all_orchestrates_development_then_fresh_full_fit_without_training(v7, t
         return {"mean_kl":0.,"software_test_only":True}
     root=Path(__file__).resolve().parents[1]
     book=json.loads((root/"notebooks/01_tien_small_cnn.ipynb").read_text(encoding="utf-8"))
-    official=next(c for c in book["cells"] if "official-split" in c["metadata"].get("tags",[]))
-    ready=ast.literal_eval(next(n.value for n in ast.parse("".join(official["source"])).body
-        if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=="SUBMISSION_NOTEBOOK_JSON" for t in n.targets)))
+    ready=json.dumps(embedded_ready(book))
     workflow="".join(next(c for c in book["cells"] if "workflow" in c["metadata"].get("tags",[]))["source"])
     out=tmp_path/"output"
     env={**vars(shared),"MODE":"all","DATA_ROOT":data,"OUT_DIR":out,"SPLIT_DIR":out/"split",
@@ -268,7 +281,8 @@ def test_all_orchestrates_development_then_fresh_full_fit_without_training(v7, t
         "V7SpectrogramDataset":PreflightOnly,"build_competition_model":plain_initialization,
         "train_common":software_stage,"verify_validation_reload":reload_fixture,
         "export_run_evaluation":evaluation_fixture,"MEMBER":"software_fixture_only","PACK_OUTPUT":True,
-        "EXPORT_TIMM_WHEEL":False,"submit_full_runs":preview_fixture,"display":lambda *a:None}
+        "EXPORT_TIMM_WHEEL":False,"notebook_logging":notebook_logging,
+        "submit_full_runs":preview_fixture,"display":lambda *a:None}
     exec(compile(workflow,"all-orchestration-fixture","exec"),env)
     assert stages==[("development",162,18,None),("final",180,0,3)]
     assert len(initializations)==2 and initializations[0] is not initializations[1]

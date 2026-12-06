@@ -2,6 +2,7 @@
 import ast
 import copy
 import base64
+import hashlib
 import json
 from pathlib import Path
 import textwrap
@@ -19,6 +20,7 @@ MEMBERS = [
 ]
 MODULES = ("constants", "targets", "evaluation", "spectrogram_dataset", "split_design", "split_design_v5",
            "split_design_v6", "losses", "competition_support", "shared_protocol")
+SOURCE_BUDGET_BYTES = 900_000  # Headroom below Kaggle's 1 MB kernel-source limit.
 
 
 def inline(name):
@@ -35,6 +37,28 @@ def cell(kind, text, tag=None):
               "source": textwrap.dedent(text).strip().splitlines(True)}
     if kind == "code": result.update(outputs=[], execution_count=None)
     return result
+
+
+def compressed_text(source):
+    return base64.b64encode(zlib.compress(source.encode("utf-8"), 9)).decode("ascii")
+
+
+def logged_source(source, phase):
+    return (f"with notebook_logging(OUT_DIR, {phase!r}, settings={{'mode':MODE,'member':MEMBER,'model':MODEL_NAME,"
+            "'data_root':str(DATA_ROOT),'seed':SEED,'amp':USE_AMP,'pretrained':USE_PRETRAINED,"
+            "'representation':REPRESENTATION,'loss':LOSS_MODE,'workers':NUM_WORKERS}):\n"
+            + textwrap.indent(source.strip(), "    ") + "\n")
+
+
+def verify_source_budget(book, label):
+    encoded = json.dumps(book, ensure_ascii=False, indent=1).encode("utf-8")
+    cells = ["".join(c["source"]) for c in book["cells"]]
+    sizes = {"ipynb_bytes": len(encoded), "ascii_json_bytes":len(json.dumps(book,ensure_ascii=True,indent=1).encode("utf-8")),
+             "all_cell_source_bytes": len("\n".join(cells).encode("utf-8")),
+             "code_source_bytes": len("\n".join("".join(c["source"]) for c in book["cells"] if c["cell_type"]=="code").encode("utf-8"))}
+    if max(sizes.values()) >= SOURCE_BUDGET_BYTES:
+        raise ValueError(f"{label} exceeds {SOURCE_BUDGET_BYTES}-byte release budget: {sizes}")
+    return sizes
 
 
 WORKFLOW = '''
@@ -81,6 +105,11 @@ def restore_stage(source, target, stage):
 def write_runtime_assets():
     (OUT_DIR/"runtime_pipeline.py").write_text(RUNTIME_SOURCE,encoding="utf-8")
     (OUT_DIR/"recipe.json").write_text(json.dumps(PROTOCOL,indent=2),encoding="utf-8")
+    atomic_json(OUT_DIR/"pipeline_contract.json",{"protocol_sha256":json_hash(PROTOCOL),
+        "runtime_sha256":hashlib.sha256(RUNTIME_SOURCE.encode("utf-8")).hexdigest(),
+        "split_sha256":OFFICIAL_SHA256,"model_name":MODEL_NAME,
+        "strict_backbone_comparison":not USE_PRETRAINED,
+        "initialization":"random" if not USE_PRETRAINED else "pretrained_ablation_not_strict_main_comparison"})
     (OUT_DIR/"HOW_TO_RUN.txt").write_text(
         "Easiest: MODE=all runs development then fresh full fit; keep output and submit_ready.ipynb.\\n"
         "1 develop: patient validation, choose best epoch.\\n"
@@ -346,7 +375,7 @@ def build(filename, member, model, *, template=False):
     FULL_EPOCHS = None  # None = best_epoch từ development
     LOSS_MODE = "hybrid"  # giữ cấu hình đã thống nhất; "kl" là ablation riêng, không trộn checkpoint
     REPRESENTATION = "full_plus_center"  # 8 kênh; "full" = 4 kênh, là recipe khác
-    USE_PRETRAINED = {model != 'small_cnn'}  # ImageNet cho timm; Small CNN là baseline khởi tạo ngẫu nhiên
+    USE_PRETRAINED = False  # Bảng chính: tất cả khởi tạo ngẫu nhiên, chỉ khác backbone; pretrained là ablation riêng
     USE_MASKING = True
     USE_AMP = True
     REQUIRE_GPU = True
@@ -362,7 +391,8 @@ def build(filename, member, model, *, template=False):
     - Full 600 giây + vùng trung tâm ~50 giây chuẩn hóa riêng, ghép thành 8 kênh. Đây là hai góc nhìn của Kaggle spectrogram,
       không phải đã dùng thêm EEG thô. Không tải HMS pretrained đã nhìn thấy bệnh nhân validation.
     - Time/frequency masking chỉ trên train, không thay nhãn; không augment validation/test.
-    - Pretrained ImageNet cho backbone hỗ trợ, AMP CUDA + GradScaler, AdamW và cosine LR; Small CNN là baseline riêng.
+    - Bảng chính khởi tạo ngẫu nhiên cho mọi model để chỉ khác backbone. Pretrained là ablation riêng, không trộn bảng chính.
+    - Cùng AMP CUDA + GradScaler, AdamW và cosine LR; pipeline_contract.json ghi hash recipe/runtime/split để đối chiếu.
     - Có export, checkpoint/resume RNG/optimizer/scaler/scheduler, kiểm lại dự đoán validation sau reload.
     - `FULL_RUN_DIRS` có thể nhận nhiều full model để ensemble xác suất; các model phải được chốt trước khi xem điểm test.
 
@@ -372,26 +402,34 @@ def build(filename, member, model, *, template=False):
     [timm model API](https://huggingface.co/docs/timm/reference/models),
     [SpecAugment](https://arxiv.org/abs/1904.08779).
     DINOv2/EEG-Transformer/Mamba 2026 dùng đầu vào và tập dữ liệu khác, chưa tích hợp như thể đã tái lập.
-    '''), cell("code", runtime + "\nuse_protocol_v7()", "runtime")]
+    '''), cell("code", inline("notebook_support") + "\nimport base64,zlib,hashlib\n"
+        + logged_source("RUNTIME_ZLIB = " + repr(compressed_text(runtime))
+            + "\nRUNTIME_SHA256 = " + repr(hashlib.sha256(runtime.encode("utf-8")).hexdigest())
+            + "\nRUNTIME_SOURCE = zlib.decompress(base64.b64decode(RUNTIME_ZLIB)).decode('utf-8')"
+            + "\nif hashlib.sha256(RUNTIME_SOURCE.encode('utf-8')).hexdigest()!=RUNTIME_SHA256: raise ValueError('Runtime checksum mismatch')"
+            + "\nexec(compile(RUNTIME_SOURCE, 'hms_v7_runtime.py', 'exec'), globals())\nuse_protocol_v7()", "runtime"), "runtime")]
     cells += [cell("code", "OFFICIAL_SHA256 = " + repr(manifest["fold_sha256"]) + "\nOFFICIAL_MANIFEST = " + repr(manifest)
-        + "\nOFFICIAL_MAPPING_ZLIB = " + repr(mapping) + "\nRUNTIME_SOURCE = " + repr(runtime), "official-split")]
+        + "\nOFFICIAL_MAPPING_ZLIB = " + repr(mapping), "official-split")]
     cells += [cell("markdown", '''
     ## Chạy chế độ đã chọn
     `all` tự nối hai giai đoạn train; đủ thời gian GPU thì một lần Run All hoàn thành cả hai và xuất thử submission.
     `check` chỉ đọc metadata và 32 cửa sổ train/validation, không tạo model. `develop` chưa dùng mọi dòng để fit vì cần val.
     `full_train` dùng đủ 100% dữ liệu có nhãn, không early stop trên val đã đưa vào train. `submit` không đọc train.csv.
 
-    Timm cần sẵn trên Kaggle cho các backbone tương ứng. Phiên train có thể tải ImageNet weights;
+    Timm cần sẵn trên Kaggle cho các backbone tương ứng. Bảng chính không tải ImageNet weights;
     phiên submit dùng `pretrained=False` và final.pt đã gắn, nên không tải weights.
     Nếu thiếu timm offline, gắn wheel đúng phiên bản và đặt OFFLINE_WHEEL_DIR; dependencies torch/torchvision phải tương thích.
     Không lấy accuracy/F1 từ test ẩn; đánh giá chi tiết dùng CSV validation của development.
-    '''), cell("code", WORKFLOW, "workflow"), cell("markdown", '''
+    '''), cell("code", logged_source(WORKFLOW,"workflow"), "workflow"), cell("markdown", '''
     ## Đánh giá cuối và bàn giao
     Development: KL, macro-F1, accuracy, balanced accuracy, metric từng lớp, confusion matrix, learning curve và reload check.
     Full fit: số dòng thực sự train, epoch và final weights; **không có điểm validation độc lập cho model đã học toàn bộ**.
     Submit: schema/ID/xác suất và nguồn checkpoint; điểm Kaggle chỉ có sau khi nền tảng chấm.
     Giữ config/history/log, best.pt/last.pt/final.pt, SHA256 và version notebook để nhóm tổng hợp.
-    '''), cell("code", FINAL_CELL, "final-evaluation")]
+    '''), cell("code", logged_source(FINAL_CELL.split('if MODE!="check" and PACK_OUTPUT:')[0], "evaluation")
+        + 'try:\n' + textwrap.indent('if MODE!="check" and PACK_OUTPUT:'
+            + FINAL_CELL.split('if MODE!="check" and PACK_OUTPUT:')[1], '    ')
+        + '\nexcept BaseException:\n    with notebook_logging(OUT_DIR, "packaging"):\n        raise\n', "final-evaluation")]
     for i, c in enumerate(cells):
         c["id"] = f"v7-{i:03d}"
         if c["cell_type"] == "code": compile("".join(c["source"]), filename, "exec")
@@ -416,10 +454,16 @@ def build(filename, member, model, *, template=False):
     for i, c in enumerate(ready["cells"]):
         c["id"] = f"submit-{i:03d}"
         if c["cell_type"] == "code": compile("".join(c["source"]), filename+"-submit", "exec")
-    cells[4]["source"] += ["\nSUBMISSION_NOTEBOOK_JSON = " + repr(json.dumps(ready, ensure_ascii=False)) + "\n"]
+    verify_source_budget(ready,filename+"-submit_ready")
+    cells[4]["source"] += ["\nSUBMISSION_NOTEBOOK_ZLIB = " + repr(compressed_text(json.dumps(ready, ensure_ascii=False)))
+        + "\nSUBMISSION_NOTEBOOK_JSON = zlib.decompress(base64.b64decode(SUBMISSION_NOTEBOOK_ZLIB)).decode('utf-8')\n"]
+    cells[4]["source"] = logged_source("".join(cells[4]["source"]),"assets").splitlines(True)
+    sizes = verify_source_budget(book,filename)
+    for c in book["cells"]:
+        if c["cell_type"] == "code": compile("".join(c["source"]),filename,"exec")
     path = ROOT / "notebooks" / filename
     path.write_text(json.dumps(book, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
-    print(path)
+    print(path.name, sizes)
 
 
 if __name__ == "__main__":

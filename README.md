@@ -1,6 +1,8 @@
 # Phân loại các mẫu hoạt động điện não bất thường từ EEG
 
 **Kế hoạch hiện hành — v7, 06/12/2026:** [development → full-data fit → offline submission](docs/COMPETITION_V7.md).
+
+**Đã sửa lỗi Kaggle giới hạn 1 MB:** dùng notebook mới, khoảng 855 KB; runtime và notebook submit sinh sẵn được nén, mapping/checksum giữ nguyên. Mặc định **USE_PRETRAINED=False cho mọi người** để bảng chính chỉ khác backbone. Có notebook.log, environment.json, traceback và pipeline_contract.json để debug/đối chiếu.
 Development dùng 96.067 train / 10.733 validation theo bệnh nhân; sau khi chốt epoch, **train model mới trên đủ 106.800 dòng có nhãn**. Không giữ test nội bộ; Kaggle chấm test ẩn.
 
 | Notebook | Người | Backbone |
@@ -17,7 +19,7 @@ Development dùng 96.067 train / 10.733 validation theo bệnh nhân; sau khi ch
 
 Nếu thiếu thời gian/quota, vẫn tách MODE develop / full_train. Validation mỗi epoch, early stopping patience 4 theo KL. Full fit không early stop bằng val đã đưa vào train. Phiên submit chỉ load final.pt, tạo `/kaggle/working/submission.csv`; public preview của phiên train chưa phải dự đoán test ẩn.
 
-Đã ghép multi-scale spectrogram, mask train-only, pretrained cho backbone hỗ trợ, AMP/cosine và ensemble xác suất tùy chọn. [Nguồn tham khảo và giới hạn SOTA](docs/HMS_SOTA_REVIEW_V7.md); hybrid chưa được chứng minh tốt hơn KL, không hứa điểm leaderboard. Small CNN là baseline ngẫu nhiên; bật pretrained cho các model khác là so sánh hệ thống, không chỉ riêng kiến trúc.
+Đã ghép multi-scale spectrogram, mask train-only, AMP/cosine và ensemble xác suất tùy chọn. [Nguồn tham khảo và giới hạn SOTA](docs/HMS_SOTA_REVIEW_V7.md); hybrid chưa được chứng minh tốt hơn KL, không hứa điểm leaderboard. Tất cả model khởi tạo ngẫu nhiên trong bảng chính; bật pretrained cho backbone hỗ trợ là thí nghiệm riêng.
 
 [Hướng dẫn Kaggle](docs/KAGGLE_SETUP.md), [hướng dẫn Tiến](docs/TIEN_KAGGLE_RUNBOOK.md). Notebook cũ giữ trong [archive](notebooks/archive/README.md); không trộn checkpoint v6/v7. Chưa train model v7 trong lần cập nhật này.
 
