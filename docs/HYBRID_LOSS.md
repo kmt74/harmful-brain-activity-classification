@@ -1,3 +1,5 @@
+> **Kế hoạch dữ liệu hiện hành là [v7 full-data/submission](COMPETITION_V7.md).** Những mô tả giữ test nội bộ v6/v5 trong tài liệu này là lịch sử. Công thức hybrid vẫn được hỗ trợ trong v7 như lựa chọn thử nghiệm.
+
 # Hybrid loss thử nghiệm cho năm backbone HMS
 
 Phát hành theo yêu cầu nhóm ngày 05/12/2026. Đây là cấu hình đề xuất để chạy kiểm chứng, **chưa có kết quả huấn luyện HMS chứng minh tốt hơn KL thuần**, không bảo đảm giảm overfitting. Không gọi đây là phương pháp đã được tái lập từ báo cáo loss gốc: báo cáo gốc đề xuất KL là chính; hybrid là thí nghiệm bổ sung mới.

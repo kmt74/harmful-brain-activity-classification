@@ -1,0 +1,22 @@
+{
+  "date": "2026-12-06",
+  "protocol": "hms-competition-v7-hybrid-full-fit",
+  "mapping_sha256": "097411c9163abb124ac8257d9955e3c895ba97d469c08ade2f1d84f6f082eb0c",
+  "metadata_sha256": "27760de7da7a84faf3fd7e858ca8beb318952e4e9998c464ad8073a2fdc2d566",
+  "development": {
+    "train_rows": 96067,
+    "train_patients": 1755,
+    "val_rows": 10733,
+    "val_patients": 195
+  },
+  "full_fit": {
+    "rows": 106800,
+    "patients": 1950,
+    "validation_early_stopping": false
+  },
+  "internal_test_reserved": false,
+  "hidden_test_labels_available": false,
+  "scope": "All labeled rows in final training; EEG raw is not a separate network input in this 2D recipe.",
+  "previous_role_change": "V5 internal-test patients are development-train now; Kaggle hidden test remains unseen.",
+  "model_trained": false
+}

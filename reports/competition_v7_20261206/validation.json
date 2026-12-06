@@ -1,0 +1,154 @@
+{
+  "date": "2026-12-06",
+  "notebooks": [
+    {
+      "file": "00_shared_hms_pipeline.ipynb",
+      "sha256": "3ab64ed66b11fe4cf2894db5d47f2286fd67e344dd76b1e4be8faaa8b1128ce3",
+      "status": "PASS",
+      "cells": 9,
+      "preflight": {
+        "status": "PASS",
+        "checked_windows": 32,
+        "development_patient_overlap": 0,
+        "full_fit_rows": 106800,
+        "model_executed": false
+      },
+      "model_executed": false,
+      "training": false
+    },
+    {
+      "file": "01_tien_small_cnn.ipynb",
+      "sha256": "d35c7aece278380fa202527467db38926f62bc86e49e34244dd90c0b4976305a",
+      "status": "PASS",
+      "cells": 9,
+      "preflight": {
+        "status": "PASS",
+        "checked_windows": 32,
+        "development_patient_overlap": 0,
+        "full_fit_rows": 106800,
+        "model_executed": false
+      },
+      "model_executed": false,
+      "training": false
+    },
+    {
+      "file": "02_nhuong_resnet18.ipynb",
+      "sha256": "da71af86f68bb10624992e39963ad2632b2854bac377f7950888130526e76030",
+      "status": "PASS",
+      "cells": 9,
+      "preflight": {
+        "status": "PASS",
+        "checked_windows": 32,
+        "development_patient_overlap": 0,
+        "full_fit_rows": 106800,
+        "model_executed": false
+      },
+      "model_executed": false,
+      "training": false
+    },
+    {
+      "file": "03_thao_efficientnet_b0.ipynb",
+      "sha256": "81d54d78e41e8798bdd1b6967de4ae4ebe108d685964170305e44327bd00fce9",
+      "status": "PASS",
+      "cells": 9,
+      "preflight": {
+        "status": "PASS",
+        "checked_windows": 32,
+        "development_patient_overlap": 0,
+        "full_fit_rows": 106800,
+        "model_executed": false
+      },
+      "model_executed": false,
+      "training": false
+    },
+    {
+      "file": "04_manh_efficientnetv2_b3.ipynb",
+      "sha256": "b3aa6b590800f6eaf4fa8f27eb972d567e88cd2d413ce70637f79690305c1597",
+      "status": "PASS",
+      "cells": 9,
+      "preflight": {
+        "status": "PASS",
+        "checked_windows": 32,
+        "development_patient_overlap": 0,
+        "full_fit_rows": 106800,
+        "model_executed": false
+      },
+      "model_executed": false,
+      "training": false
+    },
+    {
+      "file": "05_kien_convnext_tiny.ipynb",
+      "sha256": "f20ebab354ed6f74049741e2a1bc2d0d5f20032afbe666b26cfbd4b4559451d2",
+      "status": "PASS",
+      "cells": 9,
+      "preflight": {
+        "status": "PASS",
+        "checked_windows": 32,
+        "development_patient_overlap": 0,
+        "full_fit_rows": 106800,
+        "model_executed": false
+      },
+      "model_executed": false,
+      "training": false
+    },
+    {
+      "file": "06_tien_efficientnet_b2.ipynb",
+      "sha256": "733591e3f0c2b2b95070e7ccf164da69892d5fdadea3298fa0fcbcf6d8ad1057",
+      "status": "PASS",
+      "cells": 9,
+      "preflight": {
+        "status": "PASS",
+        "checked_windows": 32,
+        "development_patient_overlap": 0,
+        "full_fit_rows": 106800,
+        "model_executed": false
+      },
+      "model_executed": false,
+      "training": false
+    }
+  ],
+  "unit_tests": {
+    "passed": 41,
+    "deselected": 1,
+    "excluded": "test_train_and_final_test_boundary: neural training is outside this task"
+  },
+  "neural_backbone_constructed": false,
+  "model_trained": false,
+  "actual_model_inference_tested": false,
+  "data_scope": {
+    "date": "2026-12-06",
+    "protocol": "hms-competition-v7-hybrid-full-fit",
+    "mapping_sha256": "097411c9163abb124ac8257d9955e3c895ba97d469c08ade2f1d84f6f082eb0c",
+    "metadata_sha256": "27760de7da7a84faf3fd7e858ca8beb318952e4e9998c464ad8073a2fdc2d566",
+    "development": {
+      "train_rows": 96067,
+      "train_patients": 1755,
+      "val_rows": 10733,
+      "val_patients": 195
+    },
+    "full_fit": {
+      "rows": 106800,
+      "patients": 1950,
+      "validation_early_stopping": false
+    },
+    "internal_test_reserved": false,
+    "hidden_test_labels_available": false,
+    "scope": "All labeled rows in final training; EEG raw is not a separate network input in this 2D recipe.",
+    "previous_role_change": "V5 internal-test patients are development-train now; Kaggle hidden test remains unseen.",
+    "model_trained": false
+  },
+  "distribution": {
+    "train_val_hard_max_abs_gap": 0.003258612162013508,
+    "train_val_soft_max_abs_gap": 0.003539788692926399,
+    "full_distribution_equivalence_proven": false
+  },
+  "archived_v6_sha256": {
+    "notebooks/archive/00_shared_hms_pipeline_v6_hybrid.ipynb": "a7cddf344ae52b392747abf314f9a49074f1f962ef30a4a1835b49381041dfd3",
+    "notebooks/archive/01_tien_small_cnn_v6_hybrid.ipynb": "79eba263d0b97accb6dc5bc96c52d4989dbb1f282d0ea7a39c164f54ab8ed278",
+    "notebooks/archive/03_tien_efficientnet_b2_v6_hybrid.ipynb": "30c80d40da93940ae665f315b5e4e06cf54810cb7b9c214b880f9a3ac0b5e047"
+  },
+  "v7_mapping_sha256": "097411c9163abb124ac8257d9955e3c895ba97d469c08ade2f1d84f6f082eb0c",
+  "common_runtime_identical": true,
+  "legacy_b2_alias_identical": true,
+  "software_submit_test": "3 runtime test IDs, fixed literal logits, one-row public template; no real model or HMS score"
+}

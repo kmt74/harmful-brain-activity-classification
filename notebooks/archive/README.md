@@ -1,3 +1,5 @@
+> **V7 là bản hiện hành.** Các file `*_v6_hybrid.ipynb` giữ nguyên notebook trước khi đổi sang train toàn bộ. V7 có input/recipe/stage khác, không resume chéo checkpoint. Xem [giao thức v7](../../docs/COMPETITION_V7.md).
+
 > **Ablation KL trên cùng split 90/5/5:** các file `*_v6_kl.ipynb` giữ bản KL thuần, mapping giống v6-hybrid nhưng khác protocol/loss/run directory. Không resume chéo. Chúng cho phép thử KL vs hybrid công bằng, chưa có kết quả so sánh sẵn.
 
 # Notebook lịch sử v3/v4/v5

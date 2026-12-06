@@ -36,6 +36,7 @@ from .split_design import patient_coverage_audit
 from .split_design_v5 import DESIGN_V5, constrained_v5_folds, validate_v5, pairwise_distribution_audit
 from .split_design_v6 import DESIGN_V6, validate_v6
 from .losses import HYBRID_LOSS_CONFIG, hybrid_loss_components
+from .competition_support import stage_rows, v7_loader
 
 PROTOCOL = {
     "version": "hms-shared-v5-joint-annotation-test10", "seed": 42, "folds": 10,
@@ -73,6 +74,12 @@ def use_protocol_v6():
 
 
 def validate_active_design(frame):
+    if PROTOCOL["version"].startswith("hms-competition-v7"):
+        assert_split_integrity(frame)
+        val_fraction = frame.fold.eq(1).mean()
+        if not .08 <= val_fraction <= .12:
+            raise ValueError("V7 expects approximately 10% development validation")
+        return
     if PROTOCOL["version"].startswith("hms-shared-v6"):
         return validate_v6(frame, design=PROTOCOL["split_constraints"])
     return validate_v5(frame, design=PROTOCOL["split_constraints"])
@@ -84,6 +91,24 @@ def use_protocol_v6_hybrid():
     PROTOCOL.update(version="hms-shared-v6-hybrid-90-5-5",
                     loss=copy.deepcopy(HYBRID_LOSS_CONFIG),
                     validation_metric="unweighted_mean_KL_on_all_validation_rows")
+    return PROTOCOL
+
+
+def use_protocol_v7():
+    """Development 90/10, then a fresh full-data fit for hidden-test submission."""
+    PROTOCOL.clear(); PROTOCOL.update(copy.deepcopy(LEGACY_PROTOCOL_V5))
+    PROTOCOL.update(version="hms-competition-v7-hybrid-full-fit", train_folds=[0, *range(2, 10)],
+        test_fold=None, target_fractions={"development_train": .9, "development_val": .1, "full_fit": 1.},
+        split_algorithm="frozen-v5-val-patients;all-other-rows-development-train;all-rows-final",
+        split_constraints={"development_validation_fraction_range": [.08, .12], "unit": "patient_id"},
+        input_shape=[8, 100, 300], representation="full_plus_center", dropout=.2,
+        preprocess="v7:full-600s-plus-central-50s;independent-log1p-q995-zscore;centre-resized;8channels",
+        augmentation={"enabled": True, "probability": .5, "max_time": 30, "max_frequency": 10},
+        loss=copy.deepcopy(HYBRID_LOSS_CONFIG), amp=True,
+        scheduler={"name": "cosine", "min_lr": 1e-6},
+        pretrained="ImageNet-for-supported-timm-backbones;SmallCNN-random",
+        early_stopping={"monitor": "val_kl", "patience": 4, "validation_every_epochs": 1},
+        final_fit_scope="all_labeled_rows_no_validation_early_stopping")
     return PROTOCOL
 
 
@@ -147,8 +172,10 @@ def assert_split_integrity(frame):
     for col in ("patient_id", "eeg_id", "spectrogram_id"):
         if frame.groupby(col).fold.nunique().gt(1).any():
             raise ValueError(f"Leakage across folds: {col}")
-    for role, folds in (("train", PROTOCOL["train_folds"]), ("val", [PROTOCOL["val_fold"]]),
-                        ("test", [PROTOCOL["test_fold"]])):
+    roles = [("train", PROTOCOL["train_folds"]), ("val", [PROTOCOL["val_fold"]])]
+    if PROTOCOL["test_fold"] is not None:
+        roles.append(("test", [PROTOCOL["test_fold"]]))
+    for role, folds in roles:
         y = consensus_indices(frame.loc[frame.fold.isin(folds), "expert_consensus"])
         if set(y) != set(range(6)):
             raise ValueError(f"{role} lacks consensus classes; review group feasibility before any training")
@@ -156,7 +183,7 @@ def assert_split_integrity(frame):
 
 def balanced_patient_folds(frame):
     """Create the v5 metadata-only constrained split; consumers load its frozen mapping."""
-    if PROTOCOL["version"].startswith("hms-shared-v6"):
+    if PROTOCOL["version"].startswith(("hms-shared-v6", "hms-competition-v7")):
         raise ValueError("V6 consumers must attach the frozen coordinator mapping; never solve a new split per model")
     return constrained_v5_folds(frame, seed=PROTOCOL["seed"], design=PROTOCOL["split_constraints"])
 
@@ -212,7 +239,8 @@ def freeze_or_load_split(frame, directory, *, create=False, expected_sha256=None
     joined = _join_split(frame, mapping)
     assert_split_integrity(joined)
     validate_active_design(joined)
-    joined["split"] = np.where(joined.fold.eq(0), "test", np.where(joined.fold.eq(1), "val", "train"))
+    joined["split"] = (np.where(joined.fold.eq(1), "val", "train") if PROTOCOL["test_fold"] is None
+                       else np.where(joined.fold.eq(0), "test", np.where(joined.fold.eq(1), "val", "train")))
     return joined, manifest
 
 
@@ -349,6 +377,10 @@ def loss_smoke_test():
 
 
 def create_loaders(frame, spec_dir, *, stage="development", batch_size=16, seed=42, num_workers=0):
+    if PROTOCOL["version"].startswith("hms-competition-v7"):
+        train, val = stage_rows(frame, stage)
+        return (v7_loader(train, spec_dir, PROTOCOL, training=True, num_workers=num_workers, seed=seed),
+                None if val is None else v7_loader(val, spec_dir, PROTOCOL, training=False, num_workers=num_workers, seed=seed))
     if stage not in {"development", "final"}:
         raise ValueError("Unknown training stage")
     fit_folds = PROTOCOL["train_folds"] if stage=="development" else list(range(1, PROTOCOL["folds"]))
@@ -451,7 +483,9 @@ def verify_validation_reload(model_factory, frame, spec_dir, run_dir, *, device=
         raise ValueError("Reload data differ from the saved manifest")
     verify_artifact(run_dir, "predictions_val.csv")
     val = frame[frame.fold.eq(PROTOCOL["val_fold"])].copy()
-    loader = make_dataloader(SpectrogramDataset(val, spec_dir), batch_size=PROTOCOL["batch_size"], num_workers=num_workers)
+    loader = (v7_loader(val, spec_dir, PROTOCOL, training=False, num_workers=num_workers)
+              if PROTOCOL["version"].startswith("hms-competition-v7") else
+              make_dataloader(SpectrogramDataset(val, spec_dir), batch_size=PROTOCOL["batch_size"], num_workers=num_workers))
     fresh = predict(model, loader, torch.device(device))
     evaluate_predictions(val, fresh)
     saved = pd.read_csv(run_dir/"predictions_val.csv")
@@ -552,6 +586,11 @@ def _train_common_impl(model_factory, frame, spec_dir, run_dir, manifest, *, mod
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model = model_factory().to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=PROTOCOL["lr"], weight_decay=PROTOCOL["weight_decay"])
+    is_v7 = PROTOCOL["version"].startswith("hms-competition-v7")
+    amp_enabled = bool(is_v7 and PROTOCOL["amp"] and device.type == "cuda")
+    scaler = torch.amp.GradScaler("cuda", enabled=amp_enabled) if is_v7 else None
+    scheduler = (torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=PROTOCOL["epochs"],
+        eta_min=PROTOCOL["scheduler"]["min_lr"]) if is_v7 else None)
     train_loader, val_loader = create_loaders(frame, spec_dir, stage=stage, seed=seed, num_workers=num_workers)
     config = {"model_name": model_name, "seed": seed, "stage": stage, "protocol": PROTOCOL,
               "split_sha256": manifest["fold_sha256"], "metadata_sha256": manifest["metadata_sha256"],
@@ -566,11 +605,22 @@ def _train_common_impl(model_factory, frame, spec_dir, run_dir, manifest, *, mod
                           "cudnn_benchmark": torch.backends.cudnn.benchmark,
                           "precision": "float32", "deterministic_algorithms": torch.are_deterministic_algorithms_enabled()},
               "versions": {p: importlib.metadata.version(p) for p in ("numpy","pandas","scikit-learn","torch","pyarrow","matplotlib","scipy")}}
+    if is_v7:
+        config.update(training_scope="all_labeled_rows" if stage == "final" else "development_train_only",
+                      train_rows=len(train_loader.dataset), validation_rows=0 if val_loader is None else len(val_loader.dataset),
+                      labeled_rows=len(frame), backbone=getattr(model, "_hms_backbone", {}), amp_enabled=amp_enabled)
+        for name in ("timm", "torchvision"):
+            try: config["versions"][name] = importlib.metadata.version(name)
+            except importlib.metadata.PackageNotFoundError: config["versions"][name] = None
+        if stage == "final" and len(train_loader.dataset) != len(frame):
+            raise ValueError("Full fit must include every labeled row")
     print(json.dumps(config, indent=2), flush=True)
     best_weights, best_predictions, best_metrics = None, None, None
     history, best, bad, best_epoch = [], float("inf"), 0, None
     first_epoch, elapsed_before = 1, 0.
     target_epochs = int(final_epochs) if stage=="final" else PROTOCOL["epochs"]
+    if is_v7:
+        config["planned_epochs"] = target_epochs
     if occupied:
         if not (run_dir/"last.pt").is_file():
             raise FileNotFoundError("No resumable last.pt in this run; restore its checkpoint or choose a new run name")
@@ -582,6 +632,12 @@ def _train_common_impl(model_factory, frame, spec_dir, run_dir, manifest, *, mod
             raise ValueError("Resume epoch budget differs from the saved run")
         model.load_state_dict(saved["model"])
         optimizer.load_state_dict(saved["optimizer"])
+        if is_v7:
+            if saved["config"]["amp_enabled"] != amp_enabled:
+                raise ValueError("Resume AMP/device precision changed; keep the original training precision")
+            scaler.load_state_dict(saved["scaler"])
+            scheduler.load_state_dict(saved["scheduler"])
+            config["backbone"] = saved["config"]["backbone"]
         history, best, bad, best_epoch = saved["history"], saved["best"], saved["bad"], saved["best_epoch"]
         # The atomic epoch checkpoint is authoritative if a later epoch failed during export.
         if saved.get("best_model") is not None:
@@ -623,7 +679,8 @@ def _train_common_impl(model_factory, frame, spec_dir, run_dir, manifest, *, mod
         component_sums = {key: 0. for key in ("soft_ce", "hard_ce_gated", "focal_gated", "gate_fraction")}
         for step, batch in enumerate(train_loader, 1):
             optimizer.zero_grad(set_to_none=True)
-            logits = model(batch["inputs"].to(device))
+            with torch.autocast(device_type=device.type, enabled=amp_enabled):
+                logits = model(batch["inputs"].to(device))
             if isinstance(PROTOCOL["loss"], dict):
                 components = hybrid_loss_components(logits, batch["target_probs"].to(device),
                     batch["consensus"].to(device), batch["vote_count"].to(device), config=PROTOCOL["loss"])
@@ -635,9 +692,14 @@ def _train_common_impl(model_factory, frame, spec_dir, run_dir, manifest, *, mod
                 batch_kl = float(loss.detach())
                 values = {"soft_ce": float(soft_ce_loss(logits.detach(), batch["target_probs"].to(device))),
                           "hard_ce_gated": 0., "focal_gated": 0., "gate_fraction": 0.}
-            loss.backward()
-            gradient_norm = torch.nn.utils.clip_grad_norm_(model.parameters(), 5., error_if_nonfinite=True)
-            optimizer.step()
+            if scaler is not None:
+                scaler.scale(loss).backward(); scaler.unscale_(optimizer)
+                gradient_norm = torch.nn.utils.clip_grad_norm_(model.parameters(), 5., error_if_nonfinite=not amp_enabled)
+                scaler.step(optimizer); scaler.update()
+            else:
+                loss.backward()
+                gradient_norm = torch.nn.utils.clip_grad_norm_(model.parameters(), 5., error_if_nonfinite=True)
+                optimizer.step()
             batch_objective = float(loss.detach())
             total += batch_kl * len(logits)
             objective_total += batch_objective * len(logits)
@@ -648,7 +710,7 @@ def _train_common_impl(model_factory, frame, spec_dir, run_dir, manifest, *, mod
                 examples=count, batch_kl=batch_kl, running_train_kl=total/count,
                 batch_objective=batch_objective, running_train_objective=objective_total/count,
                 loss_components=values,
-                lr=optimizer.param_groups[0]["lr"], gradient_norm=float(gradient_norm.detach()),
+                lr=optimizer.param_groups[0]["lr"], gradient_norm=float(gradient_norm.detach()) if torch.isfinite(gradient_norm) else None,
                 epoch_seconds=time.perf_counter()-epoch_start)
             if progress_every and (step % progress_every == 0 or step == len(train_loader)):
                 print(f"Epoch {epoch}/{target_epochs} batch {step}/{len(train_loader)} train_KL={total/count:.6f}",flush=True)
@@ -674,6 +736,10 @@ def _train_common_impl(model_factory, frame, spec_dir, run_dir, manifest, *, mod
                    validation_seconds=time.perf_counter()-validation_start if stage=="development" else 0.,
                    peak_gpu_memory_mb=torch.cuda.max_memory_allocated()/1024**2 if device.type=="cuda" else 0.)
         history.append(row)
+        if is_v7 and stage == "final" and count != len(frame):
+            raise ValueError("A full-fit epoch omitted labeled rows")
+        if scheduler is not None:
+            scheduler.step()
         pd.DataFrame(history).to_csv(run_dir/"history.csv", index=False)
         stopped = stage=="development" and bad >= PROTOCOL["patience"]
         finished = stopped or epoch==target_epochs
@@ -692,6 +758,8 @@ def _train_common_impl(model_factory, frame, spec_dir, run_dir, manifest, *, mod
             "torch_rng":torch.get_rng_state(),"python_rng":random.getstate(),
             "numpy_rng":(ns[0],torch.from_numpy(ns[1].astype(np.int64)),ns[2],ns[3],ns[4]),
             "cuda_rng":torch.cuda.get_rng_state_all() if torch.cuda.is_available() else []}
+        if is_v7:
+            saved.update(scaler=scaler.state_dict(), scheduler=scheduler.state_dict())
         atomic_torch_save(saved,run_dir/"last.pt")
         record_run_event(run_dir, "epoch_complete", **row, best_epoch=best_epoch, early_stopping=stopped)
         print(row,flush=True)
@@ -709,6 +777,8 @@ def _train_common_impl(model_factory, frame, spec_dir, run_dir, manifest, *, mod
 
 def evaluate_test_once(model, frame, spec_dir, run_dir, *, unlock=False):
     """Workflow lock, not access control: all team members already possess labelled metadata."""
+    if PROTOCOL["test_fold"] is None:
+        raise ValueError("V7 has no internal test; use hidden-test submission, never report full-fit validation as held-out")
     if not unlock:
         raise PermissionError("Test locked: freeze all five models/configurations first")
     run_dir = Path(run_dir)

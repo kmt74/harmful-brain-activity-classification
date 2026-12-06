@@ -1,12 +1,9 @@
-# Gắn HMS và chạy notebook v6 trên Kaggle
+# Kaggle HMS v7 — train toàn bộ rồi submission
 
-**Loss mặc định:** hybrid KL + 0,10 Hard CE + 0,05 Focal, hai hạng phụ chỉ với ≥10 phiếu và q(consensus)≥0,8; Soft CE ghi riêng. Chưa có kết quả chứng minh tốt hơn KL. Validation/early stopping vẫn KL thuần; xem [thiết kế loss](HYBRID_LOSS.md).
+1. Gắn dữ liệu competition HMS (train.csv, train_spectrograms) bằng tài khoản đã có quyền; notebook không tự chấp nhận rules. Không upload lại ZIP 19 GB vào working.
+2. Dùng notebook đúng tên người/model; mặc định MODE='develop', bật GPU, Internet nếu tải ImageNet weights. Save Version và tải/giữ output khi xong.
+3. Phiên mới Add Input output development, đặt MODE='full_train'. Tự lấy best_epoch, model được khởi tạo mới và học đủ 106.800 dòng. Không resume v6 hoặc warm-start dev weights vào full.
+4. Phiên nộp: Add Input output full_train và competition; MODE='submit', Internet OFF. Chọn FULL_RUN_DIRS rõ ràng nếu có nhiều output. Notebook chỉ suy luận và tạo /kaggle/working/submission.csv. Save Version → Submit/Late Submission nếu tài khoản có quyền.
+5. Test công khai một dòng chỉ là ví dụ. Khi chấm, code đọc test.csv mới để lấy đủ EEG IDs; không giữ cache dự đoán của public example hoặc cắt theo sample cũ.
 
-1. Đăng nhập Kaggle, mở competition HMS – Harmful Brain Activity Classification. Chấp nhận rules bằng tài khoản của mình nếu chưa có quyền.
-2. Import notebook [00](../notebooks/00_shared_hms_pipeline.ipynb) hoặc [01 của Tiến](../notebooks/01_tien_small_cnn.ipynb). Trong Input → Add Input/Add Data, gắn competition HMS. Phải thấy `train.csv` và `train_spectrograms/`. Không cần upload/giải nén ZIP 19 GB vào working.
-3. Notebook tự tìm dữ liệu dưới `/kaggle/input`, kể cả khi Kaggle thay cấu trúc thư mục. Nếu tìm thấy nhiều bản, đặt DATA_ROOT rõ ràng. Không ghi API token vào code.
-4. Mapping **v6 90/5/5** đã nhúng sẵn, khôi phục ra `/kaggle/working/hms_shared_split_v6_hybrid/`. Giữ `CREATE_SPLIT=False`; không cần gắn dataset split riêng hoặc cài solver. Checksum và metadata/protocol phải khớp.
-5. Bật GPU trước khi train. Notebook 00 mặc định chỉ chuẩn bị dữ liệu, cần triển khai backbone và bật RUN_TRAIN. Notebook 01 đã có Small CNN và mặc định bật train. Để chỉ kiểm tra, đặt RUN_TRAIN=False và không đặt RELOAD_RUN_DIR.
-6. Save Version → Save & Run All; tải output/ZIP sau cell đánh giá cuối. **Validation mỗi epoch, early stopping patience 4 theo KL validation thấp nhất, tối đa 15 epoch.** Test vẫn khóa.
-
-Dữ liệu: 96.106 train / 5.332 validation / 5.362 test, chia nguyên bệnh nhân. [Giao thức và giới hạn v6](PROTOCOL_V6.md); [hướng dẫn Tiến](TIEN_KAGGLE_RUNBOOK.md). Không resume checkpoint v3/v4/v5 trên v6. Hướng dẫn trước v6 được giữ trong docs/archive để tái lập run cũ.
+Chi tiết: [giao thức v7](COMPETITION_V7.md), [tham khảo giải pháp mạnh](HMS_SOTA_REVIEW_V7.md). Cần timm cho backbone tương ứng. Có tùy chọn lưu wheel timm trong phiên train và dùng OFFLINE_WHEEL_DIR khi submit; torch/torchvision/dependencies phải khớp. Không huấn luyện trong phiên submit bị giới hạn thời gian.

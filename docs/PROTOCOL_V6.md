@@ -1,3 +1,5 @@
+> **Kế hoạch dữ liệu hiện hành là [v7 full-data/submission](COMPETITION_V7.md).** Những mô tả giữ test nội bộ v6/v5 trong tài liệu này là lịch sử. Công thức hybrid vẫn được hỗ trợ trong v7 như lựa chọn thử nghiệm.
+
 # Split v6: 90/5/5, kiểm tra validation và early stopping chung
 
 Phát hành 05/12/2026; bản mặc định là **v6-hybrid**, loss thử nghiệm KL + 0,10 Hard CE + 0,05 Focal (gamma=2), hai hạng phụ chỉ khi ≥10 phiếu và q(consensus)≥0,8. Soft CE chỉ để theo dõi; validation/early stopping dùng KL thuần. Xem [công thức, log và giới hạn](HYBRID_LOSS.md). Hiệu quả của hybrid chưa được train kiểm chứng.
