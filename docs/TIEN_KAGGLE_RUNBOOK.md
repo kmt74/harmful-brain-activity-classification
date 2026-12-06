@@ -1,23 +1,12 @@
-# Tiến chạy Small CNN trên Kaggle — v6 90/5/5
+# Tiến — notebook v7 train/validation/full-data/submission
 
-**Loss mặc định:** hybrid KL + 0,10 Hard CE + 0,05 Focal, hai hạng phụ chỉ với ≥10 phiếu và q(consensus)≥0,8; Soft CE ghi riêng. Chưa có kết quả chứng minh tốt hơn KL. Validation/early stopping vẫn KL thuần; xem [thiết kế loss](HYBRID_LOSS.md).
+Theo phân công chính, dùng [01_tien_small_cnn.ipynb](../notebooks/01_tien_small_cnn.ipynb). Bản thử thêm [06_tien_efficientnet_b2.ipynb](../notebooks/06_tien_efficientnet_b2.ipynb); link 03_tien_efficientnet_b2.ipynb cũ trỏ tới cùng nội dung B2 v7.
 
-Đọc [giao thức v6](PROTOCOL_V6.md). Giữ run v5 và dùng notebook archive v5 nếu cần nạp lại run cũ. V6 phải train từ đầu; không resume checkpoint phiên bản cũ.
+- MODE='develop': train 96.067 mẫu, val 10.733 mẫu, bệnh nhân không giao nhau; early stopping patience 4 bằng KL validation, tối đa 15 epoch. Giữ best.pt, last.pt và ZIP output.
+- MODE='full_train': Add Input output develop, tự lấy best_epoch từ config; train model mới trên **toàn bộ 106.800 mẫu**. Không còn validation độc lập trong phase này, không early stop trên tập model đang học.
+- MODE='submit': Add Input output full_train, tắt Internet; chỉ load final.pt, tạo /kaggle/working/submission.csv theo test.csv mới. Không dùng notebook inference Small CNN v6 bốn kênh cho model v7 tám kênh.
+- MODE='check': chỉ kiểm dữ liệu; không tạo model hoặc optimizer. Chưa tạo kết quả train khi chỉ chạy check.
 
-1. Tải [01_tien_small_cnn.ipynb](../notebooks/01_tien_small_cnn.ipynb), Import Notebook lên Kaggle.
-2. Join/accept rules bằng tài khoản của bạn, Add Input competition HMS. Không upload ZIP 19 GB; cần `train.csv` và `train_spectrograms/` ở `/kaggle/input`.
-3. Bật GPU; giữ `RUN_TRAIN=True`, `CREATE_SPLIT=False`, `DEMO_MODE=False`, `RUN_FINAL=False`, `UNLOCK_TEST=False`.
-4. Save Version / Run All. Notebook kiểm tra dữ liệu trước rồi train; **validation mỗi epoch, early stopping patience 4 theo KL, tối đa 15 epoch**. Dùng `best.pt` có KL validation thấp nhất.
-5. Tải `/kaggle/working/tien_small_cnn_v6_hybrid/tien_small_cnn_outputs.zip` sau khi cell cuối hoàn tất. ZIP chứa best/last weights, optimizer/RNG trong last.pt, config, run.log, events.jsonl, history, dự đoán validation, bảng từng lớp, confusion matrix, learning curve, báo cáo và mapping/checksum.
+Small CNN không có ImageNet pretrained. B2 và các backbone timm mặc định có pretrained trong phiên train; phiên submit luôn pretrained=False rồi nạp checkpoint đầy đủ, không tải weights. [Giao thức chung](COMPETITION_V7.md) và [cách gắn dữ liệu/output](KAGGLE_SETUP.md) có mô tả resume, wheel offline, log, ZIP và ensemble.
 
-Chỉ kiểm tra trước: đặt `RUN_TRAIN=False`, `RELOAD_RUN_DIR=None`, `RUN_FINAL=False`. Chế độ này không tạo/chạy model hoặc optimizer. Xem `data_preflight.json`, `preflight_*_checks.csv`, `evaluation_status.json` (not_run).
-
-## Resume hoặc đánh giá lại một run v6
-
-Add Input output cũ. Tiếp tục train: `RESTORE_RUN_DIR=Path("/kaggle/input/<output>/.../small_cnn_seed42_v6_hybrid_development")`, giữ `RUN_TRAIN=True`. Chỉ đánh giá lại: `RUN_TRAIN=False`, `RELOAD_RUN_DIR` trỏ tới cùng loại thư mục. Kiểm tra model/seed/protocol/metadata/mapping trước khi nạp; test vẫn khóa. Khi run đã hoàn tất, không train thêm ngoài budget. Muốn thí nghiệm độc lập, đổi RUN_TAG và giữ mọi output.
-
-`last.pt` atomic lưu epoch gần nhất hoàn tất; ngắt giữa epoch thì lặp lại epoch đó. `best.pt` dùng cho dự đoán. `reload_verification.json` đối chiếu toàn bộ validation khi nạp model mới; `artifact_manifest.json`, bundle manifest và ZIP.sha256 phục vụ kiểm tra file. Có thể dùng `reload_weights.py` trong ZIP để nạp tensor đã qua preprocessing; raw Parquet nên dùng notebook để giữ đúng offset/mask/log1p/quantile/z-score.
-
-Test nội bộ chỉ mở sau khi cả năm cấu hình khóa. Final fit 95% là bước tùy chọn sau development, phải khởi tạo mới theo số epoch chốt từ validation, không early stop theo test. Điểm Kaggle là kết quả riêng, giữ đúng phiên bản run khi tổng hợp.
-
-Chưa có model v6 được train trong lần cập nhật này. Việc kiểm tra phát hành chạy dữ liệu thật và chặn khởi tạo model/optimizer. Bản cập nhật không bảo đảm không overfitting hoặc mọi phân phối tín hiệu giống nhau; xem số liệu/giới hạn trong giao thức v6.
+Không resume checkpoint cũ sang v7. Log tách train_objective và train_kl; validation/early stopping bằng val_kl. Giữ kết quả development để phân tích lỗi, số đo full fit để chứng minh đủ dữ liệu, và điểm Kaggle sau khi nền tảng chấm. Không có nhãn test ẩn trong notebook.

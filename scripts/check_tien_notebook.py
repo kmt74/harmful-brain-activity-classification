@@ -18,6 +18,7 @@ def main():
     parser.add_argument("--data-root", type=Path)
     parser.add_argument("--restore", type=Path, help="Prior synthetic run directory for synthetic-reload")
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--legacy-v6", action="store_true")
     args = parser.parse_args()
     real_check = args.mode in {"real-check", "real-smoke"}
     if real_check and args.data_root is None:
@@ -25,10 +26,15 @@ def main():
     if args.mode in {"synthetic-reload", "synthetic-resume"} and args.restore is None:
         parser.error("--restore is required for synthetic-reload or synthetic-resume")
     root = Path(__file__).resolve().parents[1]
+    if not args.legacy_v6:
+        if not real_check: parser.error("Synthetic v6 fixture requires --legacy-v6; v7 release checks do not train a model")
+        subprocess.run([sys.executable,str(root/"scripts/check_competition_notebooks.py"),"--data-root",str(args.data_root),
+                        "--output",str(args.output),"--only","01_tien_small_cnn.ipynb"],check=True)
+        return
     out = args.output.resolve()
     out.mkdir(parents=True, exist_ok=True)
     outputs = out/"outputs"
-    subprocess.run([sys.executable, str(root/"scripts/build_tien_notebook.py")], check=True)
+    subprocess.run([sys.executable, str(root/"scripts/build_tien_notebook.py"), "--legacy-v6"], check=True)
     book = nbformat.read(root/"notebooks/01_tien_small_cnn.ipynb", as_version=4)
     nbformat.validate(book)
     assert "final-evaluation" in book.cells[-1].metadata.get("tags", [])
@@ -47,7 +53,7 @@ torch.optim.Optimizer.__init__ = forbidden_model_execution
 '''
     else:
         config.source += "DEMO_MODE = True\nRUN_FULL_SIGNAL_AUDIT = True\n"
-        helper.source += 'PROTOCOL["epochs"] = 1  # QA fixture only, never released\n'
+        helper.source += 'PROTOCOL["epochs"] = 1\nLEGACY_PROTOCOL_V5["epochs"] = 1  # QA fixture only, never released\n'
         train = next(c for c in book.cells if "tien-model-training" in c.metadata.get("tags", []))
         assert 'if DEMO_MODE:\n        raise RuntimeError' in train.source
         train.source = train.source.replace('if DEMO_MODE:\n        raise RuntimeError',

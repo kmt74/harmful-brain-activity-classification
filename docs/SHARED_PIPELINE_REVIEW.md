@@ -1,3 +1,5 @@
+> **Kế hoạch dữ liệu hiện hành là [v7 full-data/submission](COMPETITION_V7.md).** Những mô tả giữ test nội bộ v6/v5 trong tài liệu này là lịch sử. Công thức hybrid vẫn được hỗ trợ trong v7 như lựa chọn thử nghiệm.
+
 > Bản hiện hành: [v6 90/5/5 và early stopping chung](PROTOCOL_V6.md). Các số chia tập v3/v5 bên dưới là lịch sử rà soát, không phải mapping hiện hành.
 
 # Giao thức chung và đối chiếu các báo cáo HMS

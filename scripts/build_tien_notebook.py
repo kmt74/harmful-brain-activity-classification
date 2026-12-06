@@ -3,6 +3,11 @@ import json
 from pathlib import Path
 import runpy
 import textwrap
+import sys
+
+if __name__ == "__main__" and "--legacy-v6" not in sys.argv:
+    runpy.run_path(str(Path(__file__).resolve().parent/"build_competition_notebooks.py"), run_name="__main__")
+    raise SystemExit(0)
 
 ROOT = Path(__file__).resolve().parents[1]
 runpy.run_path(str(ROOT/"scripts/build_shared_notebook.py"))

@@ -1,17 +1,23 @@
 # Phân loại các mẫu hoạt động điện não bất thường từ EEG
 
-**Bản hiện hành — v6-hybrid 90/5/5 (05/12/2026):** [giao thức chung và quy tắc early stopping](docs/PROTOCOL_V6.md).
-Train **96.106**, validation **5.332**, test **5.362** đoạn; nguyên bệnh nhân, cùng mapping cho cả năm backbone.
+**Kế hoạch hiện hành — v7, 06/12/2026:** [development → full-data fit → offline submission](docs/COMPETITION_V7.md).
+Development dùng 96.067 train / 10.733 validation theo bệnh nhân; sau khi chốt epoch, **train model mới trên đủ 106.800 dòng có nhãn**. Không giữ test nội bộ; Kaggle chấm test ẩn.
 
-- [Notebook 00 — mẫu chung](notebooks/00_shared_hms_pipeline.ipynb): chuẩn bị dữ liệu và hợp đồng backbone.
-- [Notebook 01 — Tiến / Small CNN](notebooks/01_tien_small_cnn.ipynb): sẵn sàng train trên Kaggle.
-- [Hướng dẫn Kaggle](docs/KAGGLE_SETUP.md), [hướng dẫn Tiến và lấy ZIP/log/trọng số](docs/TIEN_KAGGLE_RUNBOOK.md).
+| Notebook | Người | Backbone |
+|---|---|---|
+| [00 mẫu chung](notebooks/00_shared_hms_pipeline.ipynb) | Cả nhóm | Chọn model, mặc định check |
+| [01 Tiến](notebooks/01_tien_small_cnn.ipynb) | Tiến | Small CNN |
+| [02 Nhương](notebooks/02_nhuong_resnet18.ipynb) | Nhương | ResNet-18 |
+| [03 Thảo](notebooks/03_thao_efficientnet_b0.ipynb) | Thảo | EfficientNet-B0 |
+| [04 Mạnh](notebooks/04_manh_efficientnetv2_b3.ipynb) | Mạnh | EfficientNetV2-B3 |
+| [05 Kiên](notebooks/05_kien_convnext_tiny.ipynb) | Kiên | ConvNeXt-Tiny |
+| [06 Tiến — thử thêm](notebooks/06_tien_efficientnet_b2.ipynb) | Tiến | EfficientNet-B2 |
 
-**Loss train chung:** [hybrid KL + Hard CE + Focal có gate](docs/HYBRID_LOSS.md), cấu hình thử nghiệm chưa có kết quả HMS chứng minh tốt hơn KL. Validation chấm KL thuần. Soft CE chỉ để theo dõi.
+Mỗi notebook có MODE develop, full_train, submit; bản thành viên mặc định develop. Validation mỗi epoch, early stopping patience 4 theo KL. Full fit không early stop bằng val đã đưa vào train. Submit chỉ load final.pt, Internet OFF, tạo `/kaggle/working/submission.csv`.
 
-**Cả năm người:** validation mỗi epoch, early stopping patience 4 theo KL validation, tối đa 15 epoch; dùng `best.pt` thay vì mặc định epoch cuối. Giữ test khóa trong lúc phát triển. `RUN_TRAIN=False` chỉ kiểm tra dữ liệu/loss, không chạy backbone. V6 phải train mới; notebook v3/v4/v5 giữ trong [archive](notebooks/archive/README.md).
+Đã ghép multi-scale spectrogram, mask train-only, pretrained cho backbone hỗ trợ, AMP/cosine và ensemble xác suất tùy chọn. [Nguồn tham khảo và giới hạn SOTA](docs/HMS_SOTA_REVIEW_V7.md); hybrid chưa được chứng minh tốt hơn KL, không hứa điểm leaderboard. Small CNN là baseline ngẫu nhiên; bật pretrained cho các model khác là so sánh hệ thống, không chỉ riêng kiến trúc.
 
-V6 cân nhãn và 48 đặc trưng tín hiệu khi chia; vẫn có độ lệch còn lại và lịch sử tiếp xúc dữ liệu từ v5, xem [bundle và giới hạn](artifacts/hms_shared_split_v6_hybrid/README.md). Không cam kết cùng phân phối tuyệt đối hoặc không overfitting. Chưa train model v6 trong lần phát hành này.
+[Hướng dẫn Kaggle](docs/KAGGLE_SETUP.md), [hướng dẫn Tiến](docs/TIEN_KAGGLE_RUNBOOK.md). Notebook cũ giữ trong [archive](notebooks/archive/README.md); không trộn checkpoint v6/v7. Chưa train model v7 trong lần cập nhật này.
 
 Bài tập lớn môn **Khoa học thần kinh** dựa trên cuộc thi [HMS – Harmful Brain Activity Classification](https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/overview). Mục tiêu là dự đoán phân bố xác suất của sáu mẫu EEG: **SZ, LPD, GPD, LRDA, GRDA, Other**. Đây là phân loại **mẫu tín hiệu EEG**, không phải phân loại sáu bệnh.
 
@@ -33,7 +39,9 @@ Bài tập lớn môn **Khoa học thần kinh** dựa trên cuộc thi [HMS –
 
 Tải trực tiếp tại [Kaggle Data](https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/data) sau khi đăng nhập và đáp ứng điều kiện của Kaggle. Cần `train.csv`, `train_eegs/` và `train_spectrograms/`; có thể bắt đầu với `train.csv` và một tập con spectrogram để kiểm tra pipeline. **Không commit dữ liệu, checkpoint hoặc khóa API lên GitHub.** Xem [hướng dẫn dữ liệu](docs/DATA.md).
 
-## Chạy baseline
+## Baseline EEG thô ban đầu (giao thức cũ)
+
+Các lệnh dưới đây phục vụ scaffold baseline trước v7. Với kế hoạch hiện hành, dùng notebook thành viên và MODE develop/full_train/submit ở trên; không tạo mapping mới hoặc dùng test nội bộ của scaffold cho bảng so sánh v7.
 
 ```powershell
 python -m venv .venv

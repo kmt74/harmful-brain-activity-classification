@@ -18,11 +18,17 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output",type=Path,default=Path("runs/shared_notebook_qa"))
     parser.add_argument("--data-root",type=Path,help="Execute preparation with real HMS and the embedded official split")
+    parser.add_argument("--legacy-v6",action="store_true")
     args=parser.parse_args()
     root=Path(__file__).resolve().parents[1]
+    if not args.legacy_v6:
+        if args.data_root is None: parser.error("V7 needs --data-root; historical synthetic fixture requires --legacy-v6")
+        subprocess.run([sys.executable,str(root/"scripts/check_competition_notebooks.py"),"--data-root",str(args.data_root),
+                        "--output",str(args.output),"--only","00_shared_hms_pipeline.ipynb"],check=True)
+        return
     out=args.output.resolve()
     out.mkdir(parents=True,exist_ok=True)
-    subprocess.run([sys.executable,str(root/"scripts/build_shared_notebook.py")],check=True)
+    subprocess.run([sys.executable,str(root/"scripts/build_shared_notebook.py"),"--legacy-v6"],check=True)
     notebook=nbformat.read(root/"notebooks/00_shared_hms_pipeline.ipynb",as_version=4)
     nbformat.validate(notebook)
     assert "final-evaluation" in notebook.cells[-1].metadata.get("tags",[])
