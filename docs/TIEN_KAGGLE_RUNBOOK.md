@@ -1,12 +1,11 @@
-# Tiến — notebook v7 train/validation/full-data/submission
+# Tiến — chạy notebook HMS v7
 
-Theo phân công chính, dùng [01_tien_small_cnn.ipynb](../notebooks/01_tien_small_cnn.ipynb). Bản thử thêm [06_tien_efficientnet_b2.ipynb](../notebooks/06_tien_efficientnet_b2.ipynb); link 03_tien_efficientnet_b2.ipynb cũ trỏ tới cùng nội dung B2 v7.
+Theo phân công chính, dùng [01_tien_small_cnn.ipynb](../notebooks/01_tien_small_cnn.ipynb). Bản [06 EfficientNet-B2](../notebooks/06_tien_efficientnet_b2.ipynb) chỉ để thử thêm; Small CNN không cần ImageNet/timm, B2 có pretrained.
 
-- MODE='develop': train 96.067 mẫu, val 10.733 mẫu, bệnh nhân không giao nhau; early stopping patience 4 bằng KL validation, tối đa 15 epoch. Giữ best.pt, last.pt và ZIP output.
-- MODE='full_train': Add Input output develop, tự lấy best_epoch từ config; train model mới trên **toàn bộ 106.800 mẫu**. Không còn validation độc lập trong phase này, không early stop trên tập model đang học.
-- MODE='submit': Add Input output full_train, tắt Internet; chỉ load final.pt, tạo /kaggle/working/submission.csv theo test.csv mới. Không dùng notebook inference Small CNN v6 bốn kênh cho model v7 tám kênh.
-- MODE='check': chỉ kiểm dữ liệu; không tạo model hoặc optimizer. Chưa tạo kết quả train khi chỉ chạy check.
+**Cách tiện nhất đã có trong file mới:** giữ MODE="all", gắn HMS, bật GPU rồi Save Version / Run All. Notebook tự chạy development (96.067 train / 10.733 val, early stopping KL patience 4), lấy best_epoch rồi khởi tạo model mới và học đủ 106.800 dòng. Sau đó xuất thử public submission, tạo submit_ready.ipynb, hiển thị đánh giá development và đóng ZIP output. Cần đủ thời gian/quota cho hai lần train.
 
-Small CNN không có ImageNet pretrained. B2 và các backbone timm mặc định có pretrained trong phiên train; phiên submit luôn pretrained=False rồi nạp checkpoint đầy đủ, không tải weights. [Giao thức chung](COMPETITION_V7.md) và [cách gắn dữ liệu/output](KAGGLE_SETUP.md) có mô tả resume, wheel offline, log, ZIP và ensemble.
+Để nộp: import **submit_ready.ipynb** từ output thành notebook mới, gắn output train + competition HMS, GPU ON, Internet OFF, giữ MODE="submit". Save Version / Run All rồi Submit/Late Submission nếu tài khoản có quyền. Phiên này không train lại. CSV public một dòng không phải điểm test ẩn.
 
-Không resume checkpoint cũ sang v7. Log tách train_objective và train_kl; validation/early stopping bằng val_kl. Giữ kết quả development để phân tích lỗi, số đo full fit để chứng minh đủ dữ liệu, và điểm Kaggle sau khi nền tảng chấm. Không có nhãn test ẩn trong notebook.
+Nếu cần chia phiên, dùng MODE="develop" rồi MODE="full_train", gắn output develop cho full. Resume dùng đúng checkpoint stage; MODE all có RESTORE_DEVELOPMENT_RUN_DIR và RESTORE_FULL_RUN_DIR riêng. Không resume v6 hoặc dùng dev weights warm-start cho full.
+
+Xem [hướng dẫn đầy đủ từng thao tác](KAGGLE_SETUP.md) để gắn dữ liệu/output, đặt đường dẫn, sửa lỗi, lưu wheel offline và bàn giao. Giữ ZIP, URL version, best.pt/last.pt/final.pt và predictions_val.csv. Chưa có kết quả model v7 cho tới khi chạy trên Kaggle.

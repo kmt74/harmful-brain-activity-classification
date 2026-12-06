@@ -1,5 +1,6 @@
-"""Build standalone v7 notebooks: check/develop/full_train/submit, no execution."""
+"""Build standalone v7 notebooks: all/check/develop/full_train/submit, no execution."""
 import ast
+import copy
 import base64
 import json
 from pathlib import Path
@@ -81,13 +82,17 @@ def write_runtime_assets():
     (OUT_DIR/"runtime_pipeline.py").write_text(RUNTIME_SOURCE,encoding="utf-8")
     (OUT_DIR/"recipe.json").write_text(json.dumps(PROTOCOL,indent=2),encoding="utf-8")
     (OUT_DIR/"HOW_TO_RUN.txt").write_text(
+        "Easiest: MODE=all runs development then fresh full fit; keep output and submit_ready.ipynb.\\n"
         "1 develop: patient validation, choose best epoch.\\n"
         "2 full_train: Add Input develop output; fresh model, all labeled rows, fixed selected epoch count.\\n"
         "3 submit: Add Input full output; Internet OFF; full weights only, inference creates /kaggle/working/submission.csv.\\n"
         "Validation metrics belong to development. A model trained on all rows has no held-out internal validation score.\\n",
         encoding="utf-8")
 
-if MODE not in {"check","develop","full_train","submit"}: raise ValueError("Unknown MODE")
+if MODE not in {"all","check","develop","full_train","submit"}: raise ValueError("Unknown MODE")
+if MODE=="all" and RESTORE_RUN_DIR is not None:
+    raise ValueError("MODE all: use RESTORE_DEVELOPMENT_RUN_DIR and RESTORE_FULL_RUN_DIR for the two separate stages")
+preview_created=False
 OUT_DIR.mkdir(parents=True,exist_ok=True)
 if MODE=="submit":
     os.environ["HF_HUB_OFFLINE"]="1"
@@ -171,10 +176,12 @@ else:
     atomic_json(OUT_DIR/"prior_validation_metrics.json",evaluate_predictions(val_part,prior_p))
     print("Recipe:",json.dumps(PROTOCOL,indent=2))
     if MODE=="check": print("CHECK ONLY: no model/optimizer/forward/backward/training/submission.")
-    elif MODE=="develop":
+    if MODE in {"develop","all"}:
         if REQUIRE_GPU and not torch.cuda.is_available(): raise RuntimeError("Bật GPU trước khi train")
         run=OUT_DIR/f"{MODEL_NAME}_seed{SEED}_v7_development"
-        if RESTORE_RUN_DIR is not None: restore_stage(RESTORE_RUN_DIR,run,"development")
+        restore=RESTORE_DEVELOPMENT_RUN_DIR if MODE=="all" else RESTORE_RUN_DIR
+        if restore is not None: restore_stage(restore,run,"development")
+        atomic_json(OUT_DIR/"pipeline_progress.json",{"stage":"development","status":"running"})
         factory=lambda:build_competition_model(MODEL_NAME,PROTOCOL,pretrained=USE_PRETRAINED and not (run/"last.pt").exists())
         model,development_config=train_common(factory,frame,SPEC_DIR,run,run_manifest,
             model_name=MODEL_NAME,seed=SEED,resume=True,num_workers=NUM_WORKERS,progress_every=200)
@@ -183,14 +190,23 @@ else:
         model,development_config,reload_check=verify_validation_reload(fresh,frame,SPEC_DIR,run,
             device="cuda" if torch.cuda.is_available() else "cpu",num_workers=NUM_WORKERS)
         summary=export_run_evaluation(frame,run)
+        development_run=run
+        del model
+        import gc
+        gc.collect()
+        if torch.cuda.is_available(): torch.cuda.empty_cache()
         atomic_json(OUT_DIR/"full_training_plan.json",{"development_run":str(run),"model":MODEL_NAME,
             "selected_epochs":development_config["best_epoch"],"full_training_rows":len(frame),
             "development_val_kl":summary["mean_kl"],"protocol_sha256":run_manifest["protocol_sha256"],
             "next_mode":"full_train","initialize_fresh":True})
-        display(pd.DataFrame([summary]));print("NEXT: save output, Add Input vào phiên mới, MODE=full_train.")
-    elif MODE=="full_train":
+        atomic_json(OUT_DIR/"pipeline_progress.json",{"stage":"development","status":"completed",
+            "selected_epochs":development_config["best_epoch"]})
+        display(pd.DataFrame([summary]))
+        print("Tiếp tục tự động full_train." if MODE=="all" else "NEXT: save output, Add Input vào phiên mới, MODE=full_train.")
+    if MODE in {"full_train","all"}:
         if REQUIRE_GPU and not torch.cuda.is_available(): raise RuntimeError("Bật GPU trước khi train")
-        source=find_run("development",DEVELOPMENT_RUN_DIR)
+        source=development_run if MODE=="all" else find_run("development",DEVELOPMENT_RUN_DIR)
+        verify_artifact(source,"config.json")
         selected=json.loads((source/"config.json").read_text(encoding="utf-8"))
         if not selected["completed"] or selected["stage"]!="development" or selected["model_name"]!=MODEL_NAME:
             raise ValueError("Select a completed development run for this member")
@@ -201,11 +217,17 @@ else:
         if FULL_EPOCHS is not None and FULL_EPOCHS!=epochs: raise ValueError("FULL_EPOCHS must be an integer")
         if epochs<1 or epochs>PROTOCOL["epochs"]: raise ValueError("Fix full epochs from validation within the declared budget")
         run=OUT_DIR/f"{MODEL_NAME}_seed{SEED}_v7_full_all_labeled"
-        if RESTORE_RUN_DIR is not None: restore_stage(RESTORE_RUN_DIR,run,"final")
+        restore=RESTORE_FULL_RUN_DIR if MODE=="all" else RESTORE_RUN_DIR
+        if restore is not None: restore_stage(restore,run,"final")
+        atomic_json(OUT_DIR/"pipeline_progress.json",{"stage":"full_train","status":"running","epochs":epochs})
         factory=lambda:build_competition_model(MODEL_NAME,PROTOCOL,pretrained=USE_PRETRAINED and not (run/"last.pt").exists())
         model,full_config=train_common(factory,frame,SPEC_DIR,run,run_manifest,model_name=MODEL_NAME,
             seed=SEED,stage="final",final_epochs=epochs,resume=True,num_workers=NUM_WORKERS,progress_every=200)
         assert full_config["train_rows"]==len(frame) and full_config["validation_rows"]==0
+        del model
+        import gc
+        gc.collect()
+        if torch.cuda.is_available(): torch.cuda.empty_cache()
         atomic_json(run/"development_selection.json",{"source_config_sha256":file_sha256(source/"config.json"),
             "selected_epochs":epochs,"development_best_epoch":selected["best_epoch"],"initialization":"fresh, not dev weights",
             "validation_metrics_are_from_development_not_full_model":True})
@@ -213,21 +235,48 @@ else:
         atomic_json(OUT_DIR/"full_fit_summary.json",{"model":MODEL_NAME,"trained_rows":len(frame),
             "epochs":epochs,"weights":str(run/"final.pt"),"held_out_internal_test":False,
             "independent_full_fit_validation_score":None,"next_mode":"submit"})
+        ready=json.loads(SUBMISSION_NOTEBOOK_JSON)
+        ready_config=next(c for c in ready["cells"] if "configuration" in c["metadata"].get("tags",[]))
+        ready_config["source"] += ["\\nMODEL_NAME = "+repr(MODEL_NAME)+"\\n",
+            "OUT_DIR = Path('/kaggle/working/hms_v7_'+MODEL_NAME)\\n"]
+        (OUT_DIR/"submit_ready.ipynb").write_text(json.dumps(ready,ensure_ascii=False,indent=1),encoding="utf-8")
+        atomic_json(OUT_DIR/"pipeline_progress.json",{"stage":"full_train","status":"completed","epochs":epochs,
+            "next_notebook":"submit_ready.ipynb","next_mode":"submit"})
         print("FULL FIT COMPLETE:",len(frame),"rows. NEXT: Add Input full output, MODE=submit, Internet OFF.")
+        print("Có sẵn submit_ready.ipynb trong output: import thành notebook mới, gắn output này và HMS, tắt Internet.")
+        if MODE=="all" and MAKE_PUBLIC_PREVIEW:
+            if (root/"test.csv").is_file() and (root/"test_spectrograms").is_dir():
+                public_test=pd.read_csv(root/"test.csv")
+                result=submit_full_runs([run],public_test,root/"test_spectrograms",SUBMISSION_PATH,
+                    device="cuda" if torch.cuda.is_available() else "cpu",num_workers=NUM_WORKERS)
+                preview_created=True
+                evidence_path=Path(SUBMISSION_PATH).parent/"submission_manifest.json"
+                evidence=json.loads(evidence_path.read_text(encoding="utf-8"))
+                evidence.update(submission_sha256=file_sha256(SUBMISSION_PATH),columns=list(result.columns),
+                    role="training_session_public_preview_only_not_hidden_test_score")
+                atomic_json(evidence_path,evidence)
+                from shutil import copy2
+                if Path(SUBMISSION_PATH).resolve()!=(OUT_DIR/"public_preview_submission.csv").resolve():
+                    copy2(SUBMISSION_PATH,OUT_DIR/"public_preview_submission.csv")
+                if evidence_path.resolve()!=(OUT_DIR/"public_preview_manifest.json").resolve():
+                    copy2(evidence_path,OUT_DIR/"public_preview_manifest.json")
+                print("PREVIEW:",SUBMISSION_PATH,"rows:",len(result),"— chưa có điểm test ẩn; dùng submit_ready.ipynb để nộp.")
+            else:
+                print("Không có public test để xuất thử; full weights và submit_ready.ipynb đã sẵn sàng.")
 '''
 
 
 FINAL_CELL = '''
-workflow={"mode":MODE,"member":MEMBER,"model":MODEL_NAME,"training_run_here":MODE in {"develop","full_train"},
-    "submission_created":MODE=="submit","test_labels_used":False,
+workflow={"mode":MODE,"member":MEMBER,"model":MODEL_NAME,"training_run_here":MODE in {"develop","full_train","all"},
+    "submission_created":MODE=="submit" or preview_created,"public_preview_only":preview_created,"test_labels_used":False,
     "note":"Full-fit model has no independent validation score; keep development metrics separate."}
 atomic_json(OUT_DIR/"workflow_status.json",workflow)
-if MODE=="develop":
-    display(pd.read_csv(run/"evaluation/per_class.csv"))
+if MODE in {"develop","all"}:
+    display(pd.read_csv(development_run/"evaluation/per_class.csv"))
     from IPython.display import Image,display
-    display(Image(filename=str(run/"evaluation/learning_curve.png")))
-    display(Image(filename=str(run/"evaluation/confusion_matrix.png")))
-if MODE in {"develop","full_train"} and EXPORT_TIMM_WHEEL and MODEL_NAME!="small_cnn":
+    display(Image(filename=str(development_run/"evaluation/learning_curve.png")))
+    display(Image(filename=str(development_run/"evaluation/confusion_matrix.png")))
+if MODE in {"develop","full_train","all"} and EXPORT_TIMM_WHEEL and MODEL_NAME!="small_cnn":
     import subprocess,importlib.metadata
     wheels=OUT_DIR/"wheels";wheels.mkdir(exist_ok=True)
     subprocess.run([sys.executable,"-m","pip","download","--no-deps","--dest",str(wheels),
@@ -259,11 +308,17 @@ def build(filename, member, model, *, template=False):
     Sau khi chốt epoch bằng validation, model mới được train trên **toàn bộ 106.800 dòng train.csv**.
     Test ẩn Kaggle chỉ dùng suy luận, không có nhãn trong notebook. Không train 100% rồi gọi điểm trên val cũ là đánh giá độc lập.
 
-    ## Ba phiên Kaggle
-    1. `MODE="develop"`: Add Input HMS, bật GPU; validation mỗi epoch, KL thấp nhất, early stopping patience 4.
-    2. `MODE="full_train"`: Add Input output development, giữ recipe, tự lấy best_epoch; **khởi tạo mới** và train mọi dòng có nhãn.
-    3. `MODE="submit"`: Add Input output full_train, **tắt Internet**, chỉ nạp final.pt rồi tạo `/kaggle/working/submission.csv`.
-       Save Version, chọn output submission.csv để Submit/Late Submission nếu tài khoản còn quyền. Notebook không tự nộp bài.
+    ## Cách tiện nhất: một lần Run All để train đầy đủ
+    Mặc định thành viên dùng `MODE="all"`: tự chạy development → chọn best_epoch → khởi tạo mới và full train → xuất thử submission công khai.
+    Không phải đổi MODE giữa hai giai đoạn train. Mỗi giai đoạn có checkpoint/log riêng; đánh giá cuối vẫn lấy từ development.
+    Save Version (Run All) để lưu output. Một phiên phải đủ thời gian/quota GPU cho cả hai lần train; không bảo đảm mọi backbone đều kịp.
+
+    ## Nộp Kaggle: dùng file sinh sẵn
+    Output có **submit_ready.ipynb**. Import file đó thành notebook mới, Add Input output train và HMS, GPU ON, Internet OFF;
+    giữ MODE="submit", Save Version (Run All), rồi Submit/Late Submission nếu tài khoản còn quyền. File này chỉ nạp final.pt và suy luận.
+    Public submission một dòng của phiên train chỉ là bản xuất thử, không phải dự đoán test ẩn hoặc điểm Kaggle.
+
+    Nếu cần chia phiên vì quota, vẫn có `MODE="develop"` rồi `MODE="full_train"`, gắn output develop vào phiên full.
 
     Đây là code competition, phiên chấm có giới hạn 9 giờ; không gộp việc train hai giai đoạn vào phiên submit.
     Chạy public test một dòng chỉ kiểm tra xuất file; Kaggle thay test khi chấm. Không có điểm/nhãn test được bịa sẵn.
@@ -274,7 +329,7 @@ def build(filename, member, model, *, template=False):
     config = f'''
     from pathlib import Path
     import os,json,sys
-    MODE = {"'check'" if template else "'develop'"}
+    MODE = {"'check'" if template else "'all'"}  # all = development + fresh full fit + public preview
     MEMBER = {member!r}
     MODEL_NAME = {model!r}
     DATA_ROOT = None
@@ -283,6 +338,9 @@ def build(filename, member, model, *, template=False):
     SUBMISSION_PATH = Path("/kaggle/working/submission.csv") if Path("/kaggle").exists() else OUT_DIR/"submission.csv"
     DEVELOPMENT_RUN_DIR = None  # Path tới run development có config.json/best.pt; tự tìm nếu đúng một run phù hợp
     RESTORE_RUN_DIR = None  # Chỉ resume đúng stage/recipe/checksum; không nạp dev weights sang full fit
+    RESTORE_DEVELOPMENT_RUN_DIR = None  # MODE all: checkpoint development đã lưu, nếu cần resume
+    RESTORE_FULL_RUN_DIR = None  # MODE all: checkpoint full fit đã lưu, nếu cần resume
+    MAKE_PUBLIC_PREVIEW = True  # MODE all: xuất thử test công khai sau full fit; chưa phải điểm test ẩn
     FULL_RUN_DIRS = []  # MODE submit: một thư mục full fit; nhiều thư mục để ensemble trung bình xác suất
     ENSEMBLE_WEIGHTS = None  # None = bằng nhau; không chọn trọng số theo điểm test
     FULL_EPOCHS = None  # None = best_epoch từ development
@@ -319,6 +377,7 @@ def build(filename, member, model, *, template=False):
         + "\nOFFICIAL_MAPPING_ZLIB = " + repr(mapping) + "\nRUNTIME_SOURCE = " + repr(runtime), "official-split")]
     cells += [cell("markdown", '''
     ## Chạy chế độ đã chọn
+    `all` tự nối hai giai đoạn train; đủ thời gian GPU thì một lần Run All hoàn thành cả hai và xuất thử submission.
     `check` chỉ đọc metadata và 32 cửa sổ train/validation, không tạo model. `develop` chưa dùng mọi dòng để fit vì cần val.
     `full_train` dùng đủ 100% dữ liệu có nhãn, không early stop trên val đã đưa vào train. `submit` không đọc train.csv.
 
@@ -339,6 +398,25 @@ def build(filename, member, model, *, template=False):
     book = {"cells": cells, "nbformat": 4, "nbformat_minor": 5, "metadata": {
         "kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"},
         "language_info": {"name": "python", "version": "3.11"}}}
+    # A ready-to-import offline copy needs no mapping or training labels. MODE is
+    # pinned to submit; no nested generated notebook is embedded in that copy.
+    ready = copy.deepcopy(book)
+    ready["cells"][0] = cell("markdown", f'''
+    # HMS — {member} — notebook chỉ suy luận để nộp
+    Add Input: competition HMS và output phiên train (chứa final.pt/config/artifact_manifest).
+    GPU ON, Internet OFF. Giữ MODE="submit", Save Version (Run All), chọn submission.csv để nộp nếu tài khoản được phép.
+    Không train trong notebook này. Nếu gắn nhiều full run, đặt FULL_RUN_DIRS rõ ràng hoặc dùng ensemble có chủ đích.
+    ''')
+    ready_config = next(c for c in ready["cells"] if "configuration" in c["metadata"].get("tags", []))
+    ready_config["source"] = ("".join(ready_config["source"])
+        .replace("MODE = 'all'", "MODE = 'submit'").replace("MODE = 'check'", "MODE = 'submit'")
+        .replace("PACK_OUTPUT = True", "PACK_OUTPUT = False")
+        .replace("USE_PRETRAINED = True", "USE_PRETRAINED = False")).splitlines(True)
+    ready["cells"][4]["source"] = ["# Submit reads saved full-run config; no train metadata or frozen mapping is needed.\n"]
+    for i, c in enumerate(ready["cells"]):
+        c["id"] = f"submit-{i:03d}"
+        if c["cell_type"] == "code": compile("".join(c["source"]), filename+"-submit", "exec")
+    cells[4]["source"] += ["\nSUBMISSION_NOTEBOOK_JSON = " + repr(json.dumps(ready, ensure_ascii=False)) + "\n"]
     path = ROOT / "notebooks" / filename
     path.write_text(json.dumps(book, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
     print(path)

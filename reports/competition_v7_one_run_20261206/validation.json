@@ -1,0 +1,132 @@
+{
+  "date": "2026-12-06",
+  "baseline_commit": "60302eed3eb7c10f819fe4faaac8aa40ec4b9d59",
+  "notebooks": [
+    {
+      "file": "00_shared_hms_pipeline.ipynb",
+      "sha256": "3e5f2b120ac995e3d28bb3a007aaeb5fdda405b064ce3466a5fc0c86d70721b7",
+      "status": "PASS",
+      "cells": 9,
+      "preflight": {
+        "status": "PASS",
+        "checked_windows": 32,
+        "development_patient_overlap": 0,
+        "full_fit_rows": 106800,
+        "model_executed": false
+      },
+      "model_executed": false,
+      "training": false
+    },
+    {
+      "file": "01_tien_small_cnn.ipynb",
+      "sha256": "8806d04c5ed86e4b04bb2c01c45aa6fd95c13e6d08d10ab89f7a4e5fb183819c",
+      "status": "PASS",
+      "cells": 9,
+      "preflight": {
+        "status": "PASS",
+        "checked_windows": 32,
+        "development_patient_overlap": 0,
+        "full_fit_rows": 106800,
+        "model_executed": false
+      },
+      "model_executed": false,
+      "training": false
+    },
+    {
+      "file": "02_nhuong_resnet18.ipynb",
+      "sha256": "9c3a07a6c2ae21ebaeee3158cad20d696a0a2b75aa424db2722874c63469f86a",
+      "status": "PASS",
+      "cells": 9,
+      "preflight": {
+        "status": "PASS",
+        "checked_windows": 32,
+        "development_patient_overlap": 0,
+        "full_fit_rows": 106800,
+        "model_executed": false
+      },
+      "model_executed": false,
+      "training": false
+    },
+    {
+      "file": "03_thao_efficientnet_b0.ipynb",
+      "sha256": "3851e337dec128acba144a153617c95bedc3ef8f299f0a3eaef296d705ce21f0",
+      "status": "PASS",
+      "cells": 9,
+      "preflight": {
+        "status": "PASS",
+        "checked_windows": 32,
+        "development_patient_overlap": 0,
+        "full_fit_rows": 106800,
+        "model_executed": false
+      },
+      "model_executed": false,
+      "training": false
+    },
+    {
+      "file": "04_manh_efficientnetv2_b3.ipynb",
+      "sha256": "46bb510b4924a0111bac6c9f0dd979c2355cedc2ea1e3c63a1e758edb526458b",
+      "status": "PASS",
+      "cells": 9,
+      "preflight": {
+        "status": "PASS",
+        "checked_windows": 32,
+        "development_patient_overlap": 0,
+        "full_fit_rows": 106800,
+        "model_executed": false
+      },
+      "model_executed": false,
+      "training": false
+    },
+    {
+      "file": "05_kien_convnext_tiny.ipynb",
+      "sha256": "0b6b8a5ce192a6c2787b51e776c450fed3a83c61df49c80570aebdfadd26d2c3",
+      "status": "PASS",
+      "cells": 9,
+      "preflight": {
+        "status": "PASS",
+        "checked_windows": 32,
+        "development_patient_overlap": 0,
+        "full_fit_rows": 106800,
+        "model_executed": false
+      },
+      "model_executed": false,
+      "training": false
+    },
+    {
+      "file": "06_tien_efficientnet_b2.ipynb",
+      "sha256": "e98d5d85ed2824da4b0d750d14de2c0523acd866db8e95b3a3bcee586a9121b5",
+      "status": "PASS",
+      "cells": 9,
+      "preflight": {
+        "status": "PASS",
+        "checked_windows": 32,
+        "development_patient_overlap": 0,
+        "full_fit_rows": 106800,
+        "model_executed": false
+      },
+      "model_executed": false,
+      "training": false
+    }
+  ],
+  "default_member_mode": "all",
+  "default_template_mode": "check",
+  "unit_tests": {
+    "passed": 44,
+    "deselected": 1,
+    "excluded": "neural training boundary test"
+  },
+  "all_mode_checks": [
+    "development before full fit",
+    "selected development epoch count passed to full fit",
+    "fresh distinct Python initialization sentinels",
+    "all rows used in full stage, no full validation",
+    "public preview available and unavailable cases",
+    "final cell reads development evaluation, creates valid ZIP with ready notebook"
+  ],
+  "offline_ready_check": "executed generated notebook runtime/workflow/final cell with fixed literal logits and three test IDs vs one-row public template; neural model, optimizer and training forbidden",
+  "neural_backbone_constructed": false,
+  "model_trained": false,
+  "actual_model_inference_tested": false,
+  "protocol_or_mapping_changed": false,
+  "performance_claim": null
+}

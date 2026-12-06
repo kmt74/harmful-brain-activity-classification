@@ -1,8 +1,10 @@
 > **Kế hoạch mới v7:** giữ nguyên 5 người/model; development val theo bệnh nhân rồi full fit đủ 106.800 dòng và nộp test ẩn. [Giao thức v7](COMPETITION_V7.md) thay các quy ước giữ test nội bộ v6 bên dưới.
 
+> **Cách chạy cho cả nhóm:** file thành viên mới mặc định MODE="all" để nối hai lượt train trong một lần Run All; file submit_ready.ipynb sinh sẵn dành cho phiên nộp chỉ suy luận. Đọc [hướng dẫn đầy đủ](KAGGLE_SETUP.md).
+
 > **Loss chung đã cập nhật:** v6-hybrid KL/Hard CE/Focal có gate; validation KL thuần, patience 4. Đọc [công thức và giới hạn](HYBRID_LOSS.md); không tự thay loss riêng cho một backbone.
 
-> **Quy ước hiện hành cho Tiến, Nhương, Thảo, Mạnh, Kiên:** dùng cùng split v6 90/5/5; validation mỗi epoch, early stopping patience 4 theo KL validation, tối đa 15 epoch, giữ best.pt. Xem [giao thức v6](PROTOCOL_V6.md). Các vai trò/mốc ban đầu bên dưới là lịch sử, không thay giao thức v6.
+> **Lịch sử v6, đã được thay bằng v7 phía trên:** split v6 90/5/5 và vai trò/mốc ban đầu bên dưới chỉ để tra cứu run cũ. Kế hoạch hiện hành không giữ test nội bộ.
 
 # Kế hoạch 5 người trong 15 ngày
 

@@ -13,7 +13,9 @@ Development dùng 96.067 train / 10.733 validation theo bệnh nhân; sau khi ch
 | [05 Kiên](notebooks/05_kien_convnext_tiny.ipynb) | Kiên | ConvNeXt-Tiny |
 | [06 Tiến — thử thêm](notebooks/06_tien_efficientnet_b2.ipynb) | Tiến | EfficientNet-B2 |
 
-Mỗi notebook có MODE develop, full_train, submit; bản thành viên mặc định develop. Validation mỗi epoch, early stopping patience 4 theo KL. Full fit không early stop bằng val đã đưa vào train. Submit chỉ load final.pt, Internet OFF, tạo `/kaggle/working/submission.csv`.
+**Cách tiện nhất:** notebook thành viên mặc định MODE="all". Một lần Run All tự nối development → chọn epoch → full train → xuất thử public submission, đồng thời tạo **submit_ready.ipynb**. Import file sinh sẵn, gắn output train và HMS, Internet OFF để nộp bằng suy luận. [Hướng dẫn đầy đủ cho từng bước và lỗi thường gặp](docs/KAGGLE_SETUP.md).
+
+Nếu thiếu thời gian/quota, vẫn tách MODE develop / full_train. Validation mỗi epoch, early stopping patience 4 theo KL. Full fit không early stop bằng val đã đưa vào train. Phiên submit chỉ load final.pt, tạo `/kaggle/working/submission.csv`; public preview của phiên train chưa phải dự đoán test ẩn.
 
 Đã ghép multi-scale spectrogram, mask train-only, pretrained cho backbone hỗ trợ, AMP/cosine và ensemble xác suất tùy chọn. [Nguồn tham khảo và giới hạn SOTA](docs/HMS_SOTA_REVIEW_V7.md); hybrid chưa được chứng minh tốt hơn KL, không hứa điểm leaderboard. Small CNN là baseline ngẫu nhiên; bật pretrained cho các model khác là so sánh hệ thống, không chỉ riêng kiến trúc.
 

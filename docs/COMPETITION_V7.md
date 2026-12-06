@@ -18,13 +18,21 @@ Chỉ train trên train.csv có nhãn, không train trên test.csv. “Toàn b�
 
 Đường dẫn cũ 03_tien_efficientnet_b2.ipynb là bản giống 06 để không làm hỏng link đã gửi. Phân công gốc giữ nguyên. Notebook v6 được lưu nguyên trong notebooks/archive; không resume weights/optimizer v6 sang v7.
 
-## Quy trình chuẩn ba phiên
+## Chạy tiện nhất: MODE='all'
+
+Notebook thành viên mặc định all: một lần Run All tự chạy development, kiểm tra reload, lấy best_epoch rồi khởi tạo model mới để train đủ dữ liệu. Sau full fit, sinh submit_ready.ipynb và xuất thử public submission nếu có test.csv. Cell cuối giữ đánh giá development và đóng ZIP cả hai stage. Không đổi loss/mapping/khoa học đánh giá so với cách tách phiên.
+
+Import submit_ready.ipynb thành notebook mới, Add Input output train + HMS, GPU ON và Internet OFF để nộp. Phiên này chỉ suy luận; public preview một dòng của phiên train không thay cho Kaggle chấm test ẩn. Nếu thiếu thời gian/quota cho hai lượt train, dùng cách tách phiên dưới đây. [Hướng dẫn từng thao tác, resume và bàn giao](KAGGLE_SETUP.md).
+
+[Kiểm tra bản chạy gộp](../reports/competition_v7_one_run_20261206/REPORT_VI.md): đã kiểm dữ liệu, điều phối và notebook suy luận sinh sẵn; chưa train model tại máy điều phối.
+
+## Cách tách phiên khi cần
 
 1. **MODE='develop'**: gắn HMS, bật GPU. Train 90%, validation 10% nguyên bệnh nhân. Validation mỗi epoch, KL thuần trên mọi mẫu validation; early stopping patience 4, tối đa 15 epoch. Lưu best.pt, last.pt, log, từng thành phần loss, CSV dự đoán và đánh giá. Nạp model mới từ best.pt, kiểm lại toàn bộ dự đoán validation. Lưu version/output khi xong.
 2. **MODE='full_train'**: gắn output develop làm Input. Giữ nguyên recipe/model/seed, đặt DEVELOPMENT_RUN_DIR nếu không tự tìm được đúng một run. Tự lấy best_epoch từ config development. Khởi tạo model mới (ImageNet nếu recipe đó dùng pretrained), **không tiếp tục dev weights**, train đủ mọi dòng train.csv trong mỗi epoch, không early stop theo validation đã đưa vào train. Lưu final.pt và checkpoint resume. Có kiểm tra số dòng thực tế; xuất full_fit_summary.json. Lưu version/output.
 3. **MODE='submit'**: gắn output full_train, tắt Internet. FULL_RUN_DIRS trỏ tới thư mục chứa final.pt/config/artifact_manifest, hoặc tự tìm đúng một full run của model. Notebook chỉ nạp weights, đọc test.csv hiện tại, suy luận, kiểm ID/schema/xác suất, sinh **/kaggle/working/submission.csv**. Save Version rồi Submit/Late Submission nếu tài khoản được phép. Không tự nộp bài hoặc chấp nhận rules thay người dùng.
 
-Cuộc thi chính thức kết thúc năm 2024; trang công khai hiện có mục Late Submission, quyền nộp thực tế tùy tài khoản. Đây là code competition, quy định notebook tối đa 9 giờ và Internet tắt khi submit. Vì vậy tách train và inference; không đặt MODE develop/full_train trong version đem nộp.
+Cuộc thi chính thức kết thúc năm 2024; trang công khai hiện có mục Late Submission, quyền nộp thực tế tùy tài khoản. Đây là code competition, quy định notebook tối đa 9 giờ và Internet tắt khi submit. Vì vậy tách train và inference; không đặt MODE all/develop/full_train trong version đem nộp.
 
 MODE='check' chỉ đọc dữ liệu và 32 cửa sổ train/validation, không tạo model hoặc optimizer. Notebook không dùng tên MODE để đánh giá chất lượng: chỉ có output thật từ model mới là kết quả thực nghiệm.
 
