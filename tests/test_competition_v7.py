@@ -1,9 +1,11 @@
 """V7 boundary/feature/submission tests. No backbone construction or training."""
 import copy
 import ast
+import base64
 import hashlib
 import json
 import os
+import zipfile
 from pathlib import Path
 
 import numpy as np
@@ -124,7 +126,8 @@ def test_full_loader_has_no_validation_and_drops_no_rows(v7, tmp_path):
     assert dev.dataset.training and not val.dataset.training
 
 
-def test_hidden_submit_uses_current_metadata_not_one_row_public_template(v7, tmp_path, monkeypatch):
+@pytest.mark.parametrize("ready_offline", [False, True])
+def test_hidden_submit_uses_current_metadata_not_one_row_public_template(v7, tmp_path, monkeypatch, ready_offline):
     """Fixed logits test plumbing, not a trained/instantiated neural network."""
     class LiteralLogits:
         def __str__(self): return "software-fixture-literal-logits-only"
@@ -164,7 +167,28 @@ def test_hidden_submit_uses_current_metadata_not_one_row_public_template(v7, tmp
         "pd": pd, "np": np, "torch": torch, "json": json, "os": os,
         "submit_full_runs": support.submit_full_runs, "check_submission": check_submission,
         "atomic_json": shared.atomic_json, "file_sha256": shared.file_sha256, "display": lambda *a: None}
+    if ready_offline:
+        book=json.loads((Path(__file__).resolve().parents[1]/"notebooks/01_tien_small_cnn.ipynb").read_text(encoding="utf-8"))
+        payload="".join(next(c for c in book["cells"] if "official-split" in c["metadata"].get("tags",[]))["source"])
+        ready=json.loads(ast.literal_eval(next(n.value for n in ast.parse(payload).body
+            if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=="SUBMISSION_NOTEBOOK_JSON" for t in n.targets))))
+        config={}
+        exec("".join(ready["cells"][1]["source"]),config)
+        assert config["MODE"]=="submit" and not config["PACK_OUTPUT"]
+        env={**config,**env}
+        exec("".join(ready["cells"][3]["source"]),env)
+        exec("".join(ready["cells"][4]["source"]),env)
+        env["build_competition_model"]=literal_factory
+        env["v7_loader"]=support.v7_loader
+        def forbid_train(*a, **kw): raise AssertionError("Offline ready notebook must never train")
+        env["train_common"]=forbid_train
+        monkeypatch.setattr(torch.nn.Module,"__init__",forbid_train)
+        monkeypatch.setattr(torch.optim.Optimizer,"__init__",forbid_train)
+        workflow="".join(ready["cells"][6]["source"])
     exec(compile(workflow, "submit-workflow-fixture", "exec"), env)
+    if ready_offline:
+        exec("".join(ready["cells"][-1]["source"]),env)
+        assert json.loads((out/"workflow_status.json").read_text())["training_run_here"] is False
     result = pd.read_csv(tmp_path / "submission.csv")
     assert result.eeg_id.tolist() == [7, 11, 9] and len(result) == 3
     assert called == [False]  # Submission never requests pretrained downloads.
@@ -172,3 +196,103 @@ def test_hidden_submit_uses_current_metadata_not_one_row_public_template(v7, tmp
     assert not record["test_labels_used"] and not record["pretrained_downloaded"]
     assert record["submission_sha256"] == shared.file_sha256(tmp_path / "submission.csv")
     assert (out / "submission.csv").read_bytes() == (tmp_path / "submission.csv").read_bytes()
+
+
+@pytest.mark.parametrize("public_test_available", [True, False])
+def test_all_orchestrates_development_then_fresh_full_fit_without_training(v7, tmp_path, monkeypatch, public_test_available):
+    """Exercise orchestration with plain Python sentinels, never a neural model."""
+    def forbidden(*a, **kw): raise AssertionError("No real model, optimizer or weight loading in this software fixture")
+    monkeypatch.setattr(torch.nn.Module, "__init__", forbidden)
+    monkeypatch.setattr(torch.optim.Optimizer, "__init__", forbidden)
+    monkeypatch.setattr(torch, "load", forbidden)
+    metadata, mapping = tiny_metadata()
+    mapping_path=tmp_path/"mapping.csv"; mapping.to_csv(mapping_path,index=False)
+    frame, manifest=shared.freeze_or_load_split(metadata,tmp_path/"split",create=True,existing_folds=mapping_path)
+    data=tmp_path/"data"; data.mkdir(); (data/"train_spectrograms").mkdir()
+    metadata.to_csv(data/"train.csv",index=False)
+    if public_test_available:
+        pd.DataFrame({"eeg_id":[99],"spectrogram_id":[1]}).to_csv(data/"test.csv",index=False)
+        (data/"test_spectrograms").mkdir()
+    class PreflightOnly:
+        def __init__(self, rows, *a, **kw): self.rows=rows.reset_index(drop=True)
+        def __len__(self): return len(self.rows)
+        def __getitem__(self,i):
+            row=self.rows.iloc[i]
+            return {"label_id":int(row.label_id),"inputs":torch.zeros(8,100,300),
+                "target_probs":torch.tensor(shared.normalized_votes(self.rows.iloc[[i]])[0],dtype=torch.float32),
+                "vote_count":int(row[list(VOTE_COLUMNS)].sum())}
+    initializations=[]; stages=[]; previews=[]
+    def plain_initialization(name, protocol, *, pretrained):
+        sentinel=object(); initializations.append(sentinel); return sentinel
+    def software_stage(factory, rows, spec, run, recipe, *, stage="development", final_epochs=None, **kw):
+        sentinel=factory()  # Plain object, not nn.Module; no forward/backward/optimizer.
+        assert sentinel is initializations[-1]
+        train, val=stage_rows(rows,stage)
+        stages.append((stage,len(train),0 if val is None else len(val),final_epochs))
+        cfg={"completed":True,"stage":stage,"model_name":"small_cnn","best_epoch":3,
+            "protocol":copy.deepcopy(env["PROTOCOL"]),"split_sha256":recipe["fold_sha256"],
+            "metadata_sha256":recipe["metadata_sha256"],"train_rows":len(train),"validation_rows":0 if val is None else len(val)}
+        run.mkdir(parents=True,exist_ok=True)
+        (run/"config.json").write_text(json.dumps(cfg))
+        shared.write_artifact_manifest(run)
+        return sentinel,cfg
+    def reload_fixture(factory, rows, spec, run, **kw):
+        return object(),json.loads((run/"config.json").read_text()),{"software_test_only":True}
+    def preview_fixture(paths, rows, spec, output, **kw):
+        previews.extend(paths)
+        result=probability_frame(rows.eeg_id,np.full((len(rows),6),1/6))
+        result.to_csv(output,index=False)
+        shared.atomic_json(output.parent/"submission_manifest.json",{"software_test_only":True,"rows":len(rows)})
+        return result
+    def evaluation_fixture(rows, run):
+        evaluation=run/"evaluation"; evaluation.mkdir()
+        pd.DataFrame({"software_test_only":[True]}).to_csv(evaluation/"per_class.csv",index=False)
+        pixel=base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=")
+        for name in ("learning_curve.png","confusion_matrix.png"): (evaluation/name).write_bytes(pixel)
+        return {"mean_kl":0.,"software_test_only":True}
+    root=Path(__file__).resolve().parents[1]
+    book=json.loads((root/"notebooks/01_tien_small_cnn.ipynb").read_text(encoding="utf-8"))
+    official=next(c for c in book["cells"] if "official-split" in c["metadata"].get("tags",[]))
+    ready=ast.literal_eval(next(n.value for n in ast.parse("".join(official["source"])).body
+        if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=="SUBMISSION_NOTEBOOK_JSON" for t in n.targets)))
+    workflow="".join(next(c for c in book["cells"] if "workflow" in c["metadata"].get("tags",[]))["source"])
+    out=tmp_path/"output"
+    env={**vars(shared),"MODE":"all","DATA_ROOT":data,"OUT_DIR":out,"SPLIT_DIR":out/"split",
+        "SUBMISSION_PATH":out/"submission.csv","MODEL_NAME":"small_cnn","RESTORE_RUN_DIR":None,
+        "RESTORE_DEVELOPMENT_RUN_DIR":None,"RESTORE_FULL_RUN_DIR":None,"REQUIRE_GPU":False,
+        "USE_AMP":True,"SEED":42,"USE_MASKING":True,"REPRESENTATION":"full_plus_center","USE_PRETRAINED":False,
+        "LOSS_MODE":"hybrid","OFFICIAL_MAPPING_ZLIB":"unused-fixture","OFFICIAL_MANIFEST":manifest,
+        "OFFICIAL_SHA256":manifest["fold_sha256"],"RUNTIME_SOURCE":"# software fixture only",
+        "NUM_WORKERS":0,"FULL_EPOCHS":None,"MAKE_PUBLIC_PREVIEW":True,"SUBMISSION_NOTEBOOK_JSON":ready,
+        "restore_official_split":lambda *a:None,"freeze_or_load_split":lambda *a,**kw:(frame,manifest),
+        "V7SpectrogramDataset":PreflightOnly,"build_competition_model":plain_initialization,
+        "train_common":software_stage,"verify_validation_reload":reload_fixture,
+        "export_run_evaluation":evaluation_fixture,"MEMBER":"software_fixture_only","PACK_OUTPUT":True,
+        "EXPORT_TIMM_WHEEL":False,"submit_full_runs":preview_fixture,"display":lambda *a:None}
+    exec(compile(workflow,"all-orchestration-fixture","exec"),env)
+    assert stages==[("development",162,18,None),("final",180,0,3)]
+    assert len(initializations)==2 and initializations[0] is not initializations[1]
+    assert env["development_run"]!=env["run"]
+    assert env["preview_created"]==public_test_available
+    assert len(previews)==int(public_test_available)
+    summary=json.loads((out/"full_fit_summary.json").read_text())
+    assert summary["trained_rows"]==180 and summary["independent_full_fit_validation_score"] is None
+    progress=json.loads((out/"pipeline_progress.json").read_text())
+    assert progress["stage"]=="full_train" and progress["status"]=="completed"
+    ready_book=json.loads((out/"submit_ready.ipynb").read_text())
+    code="".join(next(c for c in ready_book["cells"] if "configuration" in c["metadata"].get("tags",[]))["source"])
+    assert "MODE = 'submit'" in code and "PACK_OUTPUT = False" in code
+    for c in ready_book["cells"]:
+        if c["cell_type"]=="code": compile("".join(c["source"]),"ready-submit","exec")
+    import IPython.display
+    monkeypatch.setattr(IPython.display,"display",lambda *a:None)
+    final="".join(book["cells"][-1]["source"])
+    exec(compile(final,"all-final-evaluation-fixture","exec"),env)
+    status=json.loads((out/"workflow_status.json").read_text())
+    assert status["mode"]=="all" and status["public_preview_only"]==public_test_available
+    with zipfile.ZipFile(out/"small_cnn_v7_all_outputs.zip") as z:
+        assert z.testzip() is None
+        assert "submit_ready.ipynb" in z.namelist()
+        assert "small_cnn_seed42_v7_development/evaluation/per_class.csv" in z.namelist()
+        assert "small_cnn_seed42_v7_full_all_labeled/evaluation/per_class.csv" not in z.namelist()
+    assert not list(out.rglob("*.pt"))  # This fixture never writes neural-network weights.

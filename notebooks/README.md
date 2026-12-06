@@ -12,13 +12,15 @@ Mỗi notebook độc lập với repo, có sẵn mapping bệnh nhân, tiền x
 | [05_kien_convnext_tiny.ipynb](05_kien_convnext_tiny.ipynb) | Kiên | ConvNeXt-Tiny |
 | [06_tien_efficientnet_b2.ipynb](06_tien_efficientnet_b2.ipynb) | Tiến — thử thêm | EfficientNet-B2 |
 
-Chạy ba phiên Kaggle theo thứ tự:
+**Cách tiện nhất: MODE='all'**, mặc định trong notebook thành viên. Chỉ cần một lần Save Version / Run All cho hai giai đoạn train và public preview. Output có **submit_ready.ipynb** để import thành notebook nộp riêng: gắn output train + HMS, tắt Internet và giữ MODE='submit'. Phiên nộp chỉ suy luận. Cần đủ thời gian/quota cho hai lượt train khi chạy all.
+
+Nếu cần chia phiên để vừa quota, vẫn có thể chạy theo thứ tự:
 
 1. MODE='develop': 96.067 dòng train / 10.733 validation, không trùng bệnh nhân; chọn best_epoch theo KL, early stopping patience 4.
 2. MODE='full_train': Add Input output develop; khởi tạo model mới và học **đủ 106.800 dòng có nhãn**, số epoch lấy từ development.
 3. MODE='submit': Add Input output full_train; Internet OFF; chỉ suy luận, xuất /kaggle/working/submission.csv theo test.csv mà Kaggle cung cấp lúc chấm.
 
-MODE='check' chỉ đọc dữ liệu, không tạo model. Notebook thành viên mặc định develop. Không còn test nội bộ trong v7; điểm validation thuộc model development, không phải model đã học toàn bộ. Test công khai một dòng là ví dụ, không có nhãn test ẩn để xuất accuracy/F1.
+MODE='check' chỉ đọc dữ liệu, không tạo model. Không còn test nội bộ trong v7; điểm validation thuộc model development, không phải model đã học toàn bộ. Test công khai một dòng là ví dụ, không có nhãn test ẩn để xuất accuracy/F1.
 
 Đã kiểm tra dữ liệu và phần mềm tại máy điều phối; chưa train model v7. Giữ ZIP output của từng phiên, config/history, predictions_val.csv, đánh giá, best.pt/last.pt/final.pt và SHA256 để tổng hợp. Không commit dữ liệu thô hoặc trọng số lên GitHub.
 
