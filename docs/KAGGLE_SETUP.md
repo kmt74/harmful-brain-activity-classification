@@ -2,6 +2,8 @@
 
 Bản cập nhật 06/12/2026 có **MODE="all"**: một lần Run All tự chạy development → chọn epoch → khởi tạo model mới → train toàn bộ → xuất thử submission. Mọi người không cần đổi MODE giữa hai lần train. Lần nộp chính thức dùng file **submit_ready.ipynb** được sinh sẵn và chỉ chạy suy luận.
 
+**Dùng file mới đã sửa lỗi source >1 MB**, không import lại ZIP RunAll cũ. Mỗi notebook mới khoảng 855 KB, đã kiểm cả JSON/source và file submit sinh sẵn dưới budget 900 KB. Mapping không đổi. Bảng chính đặt USE_PRETRAINED=False cho mọi người để chỉ khác backbone.
+
 Một phiên all cần đủ thời gian/quota GPU cho cả hai giai đoạn. Chưa đo thời gian của các model; nếu không đủ thì dùng cách tách phiên ở phần dưới. Không gộp việc train vào phiên nộp Kaggle: test công khai chỉ là ví dụ, còn khi chấm Kaggle chạy lại notebook trên test ẩn, Internet tắt và có giới hạn thời gian theo trang cuộc thi.
 
 ## 1. Chọn đúng notebook
@@ -22,7 +24,7 @@ Một phiên all cần đủ thời gian/quota GPU cho cả hai giai đoạn. Ch
 2. Tạo Notebook, chọn **Import Notebook / Upload .ipynb** rồi tải đúng file theo tên người. Tên nút có thể thay đổi theo giao diện Kaggle. Có thể import từ GitHub nếu giao diện hỗ trợ; không cần clone repo trong notebook.
 3. **Add Input / Add Data** → tìm competition HMS và thêm dữ liệu của cuộc thi. Không cần tải ZIP 19 GB từ máy lên working.
 4. Kiểm tra Input có train.csv, train_spectrograms/, test.csv và test_spectrograms/. Notebook 2D dùng Kaggle spectrogram; không cần giải nén train_eegs để chạy các model này.
-5. Notebook settings: chọn **GPU**, bật **Internet trong phiên train** để tải ImageNet weights cho các backbone timm. Small CNN không cần pretrained. Notebook hiện dùng một GPU, dù tài khoản được cấp hai GPU.
+5. Notebook settings: chọn **GPU**. Bảng chính không tải ImageNet weights; cần Internet trong phiên train nếu phải cài timm hoặc lưu wheel. Notebook hiện dùng một GPU, dù tài khoản được cấp hai GPU.
 6. Nếu GPU/Internet bị khóa bởi tài khoản, giải quyết điều kiện tài khoản trên Kaggle trước; REQUIRE_GPU=True sẽ báo lỗi sớm khi train thiếu GPU.
 
 ## 3. Phiên train: một lần Run All
@@ -40,7 +42,7 @@ MAKE_PUBLIC_PREVIEW = True
 PACK_OUTPUT = True
 ```
 
-Notebook thành viên mới đã để MODE="all". Giữ nguyên MODEL_NAME theo file, SEED=42, LOSS_MODE="hybrid", REPRESENTATION="full_plus_center", USE_MASKING=True và USE_AMP=True để nhóm dùng chung recipe. Các model timm mặc định USE_PRETRAINED=True; Small CNN=False. Không sửa từng người một kiểu nếu muốn tổng hợp bảng so sánh chính.
+Notebook thành viên mới đã để MODE="all". Giữ nguyên MODEL_NAME theo file, SEED=42, LOSS_MODE="hybrid", REPRESENTATION="full_plus_center", USE_MASKING=True, USE_AMP=True và **USE_PRETRAINED=False cho tất cả**. Ngoài tên người/backbone, cấu hình mặc định giống nhau. pipeline_contract.json ghi hash protocol/runtime/split: ba hash này phải giống nhau khi tổng hợp bảng chính. Pretrained True cho timm là ablation riêng.
 
 Nếu notebook báo không tìm thấy dữ liệu, mở Input để copy đúng đường dẫn rồi đặt rõ:
 
@@ -76,6 +78,8 @@ Output nằm dưới **/kaggle/working/hms_v7_TEN_MODEL/**. Ví dụ Tiến là 
 | TEN_MODEL_seed42_v7_full_all_labeled/ | final.pt, last.pt, config/history/log, development_selection.json |
 | full_fit_summary.json | Số dòng train toàn bộ và epoch thực dùng |
 | pipeline_progress.json | Giai đoạn đã hoàn thành/đang chạy |
+| notebook.log, notebook_events.jsonl, notebook_status.json | Console và traceback từ runtime/dữ liệu/workflow/đánh giá, kể cả lỗi trước train |
+| environment.json, pipeline_contract.json | Version package và hash để đối chiếu pipeline chung |
 | public_preview_submission.csv | Bản xuất thử public test, nếu có |
 
 Tải ZIP, submit_ready.ipynb và giữ URL **đúng version Kaggle**. Trọng số không đưa lên GitHub. Nếu chỉ tải ZIP về, muốn dùng làm Input cho phiên submit phải giải nén cấu trúc output và tạo Kaggle Dataset riêng tư; gắn Notebook Output trực tiếp thường tiện hơn.
@@ -140,10 +144,12 @@ Nếu chưa có last.pt hoặc output chưa được lưu, không thể hứa kh
 | Hiện tượng | Cách xử lý |
 |---|---|
 | Chạy xong rất nhanh, không có trọng số | Kiểm MODE; 00 mặc định check, không train |
+| Kernel source must be less than 1 megabytes | Import lại file mới dưới 900 KB; thay source cũ, không nối thêm toàn bộ source vào notebook đang có. Xóa output cũ trước khi import/lưu |
 | Bật GPU nhưng vẫn lỗi thiếu GPU | Kiểm quota/session; không đặt REQUIRE_GPU=False để train nhầm CPU |
 | Không tìm thấy HMS / nhiều train.csv | Đặt DATA_ROOT theo Input thực có train.csv và train_spectrograms |
 | Full run không tìm thấy | Gắn đúng output đã hoàn thành; FULL_RUN_DIRS trỏ thư mục có final.pt, không phải file/ZIP |
 | Recipe/hash/architecture mismatch | Dùng notebook v7 và đúng môi trường/checkpoint; không sửa config để bỏ qua kiểm tra |
+| Checkpoint pretrained cũ không resume được | Giữ USE_PRETRAINED=True đúng recipe cũ và xếp vào ablation; bảng chính mới chạy False từ đầu |
 | CUDA out of memory | Restart session, đóng model khác. Nếu phải giảm batch, tạo recipe mới và chạy lại development/full; ghi rõ khác biệt, không resume budget cũ tùy tiện |
 | Public submission chỉ một dòng | Bình thường với dữ liệu ví dụ; dùng submit_ready.ipynb cho Kaggle chạy trên test ẩn |
 | Không có nút Submit hoặc bị từ chối quyền | Kiểm quyền late submission/tài khoản; notebook không tự cấp quyền |
@@ -151,5 +157,7 @@ Nếu chưa có last.pt hoặc output chưa được lưu, không thể hứa kh
 ## 9. Mỗi người bàn giao cho nhóm
 
 Gửi tên/model, URL version train, ZIP output, development best epoch/KL và per-class metrics, URL version submit và điểm Kaggle nếu có. Ghi rõ thay đổi recipe, seed, thư viện và GPU. Người tổng hợp dùng predictions_val.csv và evaluation/ từ development để so sánh cùng validation, giữ điểm Kaggle thành cột riêng. Chốt ensemble bằng development trước khi xem test.
+
+Nếu lỗi, giữ notebook.log, notebook_status.json, environment.json, pipeline_contract.json và run.log/events.jsonl của stage lỗi. last.pt có thể resume từ epoch hoàn chỉnh đã lưu; best.pt/final.pt để suy luận. Không chỉ gửi ảnh loss, vì traceback/version và ID sample giúp tìm đúng nguyên nhân. Khi session bị dừng cưỡng bức, log/checkpoint chỉ giữ được nếu Kaggle đã lưu output.
 
 [Quy trình khoa học v7](COMPETITION_V7.md), [hướng dẫn Tiến](TIEN_KAGGLE_RUNBOOK.md), [nguồn tham khảo](HMS_SOTA_REVIEW_V7.md). Hướng dẫn thao tác tham khảo [Kaggle notebooks](https://www.kaggle.com/docs/notebooks) và [trang cuộc thi](https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/overview). Chưa train model v7 tại máy điều phối; kiểm thử phần mềm không phải kết quả chất lượng của model.

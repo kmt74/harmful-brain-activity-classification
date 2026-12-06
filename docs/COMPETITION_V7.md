@@ -39,7 +39,7 @@ MODE='check' chỉ đọc dữ liệu và 32 cửa sổ train/validation, không
 ## Thành phần tham khảo các giải pháp mạnh
 
 - Full spectrogram 600 giây và vùng trung tâm khoảng 50 giây, chuẩn hóa riêng rồi resize vùng ngắn và ghép thành **8 kênh 100×300**. Đây là thiết kế đa tỷ lệ của nhóm, không phải thêm EEG thô hoặc tái lập chính xác công thức của một đội khác.
-- Pretrained ImageNet cho các backbone timm; Small CNN là baseline ngẫu nhiên. Do khác nguồn khởi tạo, bảng mặc định so sánh các hệ thống, không quy mọi chênh lệch riêng cho kiến trúc. Muốn đối chiếu kiến trúc thuần, cả nhóm đặt USE_PRETRAINED=False và chạy như ablation riêng.
+- **Bảng chính chỉ khác backbone:** USE_PRETRAINED=False cho tất cả, cùng mapping, preprocessing, augmentation, loss, optimizer, batch 16, seed và schedule. pipeline_contract.json lưu hash recipe/runtime/split phải giống nhau giữa thành viên. Số epoch full được chọn bởi cùng quy tắc best validation epoch, có thể khác nhau theo model. USE_PRETRAINED=True cho timm là ablation riêng, không trộn vào bảng chính với Small CNN ngẫu nhiên.
 - Train-only time/frequency masking, xác suất 0,5, tối đa 30 bin thời gian và 10 bin tần số. Không mask validation/test, không đảo trục thời gian/tần số tùy tiện.
 - AMP CUDA/GradScaler, gradient clipping, AdamW, cosine learning rate trên budget 15 epoch; full fit dùng cùng schedule tới epoch đã chọn. Checkpoint giữ scaler/scheduler/optimizer/RNG. Không đổi AMP/device precision khi resume.
 - Giữ **hybrid KL + 0,10 CE + 0,05 Focal** theo yêu cầu trước đó, auxiliary gate ≥10 phiếu và q(consensus)≥0,8. Soft CE chỉ ghi riêng. LOSS_MODE='kl' là ablation có protocol riêng; phần hybrid này chưa có bằng chứng tốt hơn KL trên HMS. Early stopping luôn bằng KL thuần, không dùng tổng hybrid loss.
@@ -65,3 +65,11 @@ Train và validation đều có đủ sáu lớp, phân bố nhãn gần nhau; �
 - Mỗi phiên có ZIP, bundle manifest và SHA256 để tải, gồm runtime_pipeline.py tự chứa code, recipe, split, trọng số và log. Không đưa raw Parquet vào ZIP kết quả.
 
 V7 chưa được train model trong lần tạo notebook. Kiểm thử local chỉ kiểm dữ liệu/tính toán/đường đi phần mềm; mẫu logits cố định trong unit tests không phải kết quả HMS. Đánh giá đầy đủ train, AMP, pretrained và inference từ weights thật sẽ được tạo khi nhóm chạy trên Kaggle.
+
+## Bản sửa giới hạn source Kaggle và debug
+
+Notebook cũ khoảng 1,14 MB không commit được trên Kaggle. Bản mới nén runtime một lần và nén notebook submit được nhúng, giữ nguyên 106.800 mapping ID/checksum. Builder từ chối nếu file notebook, JSON escape ASCII, tổng cell source hoặc code source đạt 900.000 byte; kiểm cả submit_ready.ipynb. Không sửa mapping để giảm dung lượng.
+
+notebook.log/notebook_events.jsonl/notebook_status.json ghi cả lỗi import/runtime, chuẩn bị dữ liệu, workflow và đánh giá; environment.json ghi version package. Từng stage vẫn có run.log/events.jsonl/history.csv/config.json; lỗi sample ghi label_id/eeg_id/spectrogram_id/offset cùng traceback. best.pt/final.pt chỉ có weights, last.pt giữ model/optimizer/scaler/scheduler/RNG để resume; ghi final.pt bằng thao tác thay file nguyên tử. File ZIP cuối chứa log, contract, đánh giá và trọng số.
+
+Default pretrained đã đổi để đúng yêu cầu chỉ khác backbone. Không resume checkpoint pretrained cũ với default False; muốn tiếp tục run cũ phải giữ đúng recipe True và ghi riêng là ablation. Không hứa việc nén source làm đủ thời gian GPU hoặc cải thiện điểm model.

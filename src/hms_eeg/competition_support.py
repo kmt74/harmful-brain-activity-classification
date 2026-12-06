@@ -78,6 +78,15 @@ class V7SpectrogramDataset(Dataset):
         return len(self.frame)
 
     def __getitem__(self, index):
+        try:
+            return self._get_item(index)
+        except Exception as error:
+            row = self.frame.iloc[index]
+            raise RuntimeError(f"Spectrogram sample failed: label_id={row.get('label_id', 'test')}, "
+                f"eeg_id={row.eeg_id}, spectrogram_id={row.spectrogram_id}, "
+                f"offset={row.get('spectrogram_label_offset_seconds', 0.)}, training={self.training}") from error
+
+    def _get_item(self, index):
         row = self.frame.iloc[index]
         spec_id = int(row.spectrogram_id)
         if spec_id not in self.cache:

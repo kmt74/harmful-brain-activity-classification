@@ -609,6 +609,8 @@ def _train_common_impl(model_factory, frame, spec_dir, run_dir, manifest, *, mod
         config.update(training_scope="all_labeled_rows" if stage == "final" else "development_train_only",
                       train_rows=len(train_loader.dataset), validation_rows=0 if val_loader is None else len(val_loader.dataset),
                       labeled_rows=len(frame), backbone=getattr(model, "_hms_backbone", {}), amp_enabled=amp_enabled)
+        config["common_pipeline_sha256"] = manifest["protocol_sha256"]
+        config["runtime"]["precision"] = "autocast_float16_with_float32_loss" if amp_enabled else "float32"
         for name in ("timm", "torchvision"):
             try: config["versions"][name] = importlib.metadata.version(name)
             except importlib.metadata.PackageNotFoundError: config["versions"][name] = None
@@ -745,7 +747,7 @@ def _train_common_impl(model_factory, frame, spec_dir, run_dir, manifest, *, mod
         finished = stopped or epoch==target_epochs
         if stage=="final" and finished:
             best_epoch = int(final_epochs)
-            torch.save(model.state_dict(),run_dir/"final.pt")
+            atomic_torch_save(model.state_dict(),run_dir/"final.pt")
         config.update(best_epoch=best_epoch,elapsed_seconds=elapsed_before+time.perf_counter()-start,
                       last_epoch=epoch,completed=finished,
                       stop_reason="early_stopping" if stopped else ("epoch_budget" if finished else None))
@@ -769,7 +771,7 @@ def _train_common_impl(model_factory, frame, spec_dir, run_dir, manifest, *, mod
         model.load_state_dict(torch.load(run_dir/"best.pt", map_location=device, weights_only=True))
     else:
         best_epoch = int(final_epochs)
-        torch.save(model.state_dict(), run_dir/"final.pt")
+        atomic_torch_save(model.state_dict(), run_dir/"final.pt")
     config.update(best_epoch=best_epoch, elapsed_seconds=elapsed_before+time.perf_counter()-start)
     (run_dir/"config.json").write_text(json.dumps(config,indent=2),encoding="utf-8")
     return model, config

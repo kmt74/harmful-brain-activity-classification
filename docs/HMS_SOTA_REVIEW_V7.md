@@ -14,3 +14,5 @@ Không có một con số “SOTA” so sánh trực tiếp được giữa lead
 [Write-up đội Sony hạng nhất](https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/writeups/team-sony-1st-place-solution-team-sony) được tìm thấy, nhưng công cụ không đọc được nội dung đầy đủ; không dùng một bản tóm tắt không xác minh để điền chi tiết công thức.
 
 V7 là **pipeline tham khảo các giải pháp mạnh**, chưa phải hệ thống đã được chứng minh vượt baseline. Hybrid là lựa chọn thử nghiệm do nhóm yêu cầu, không phải thành phần được suy ra là tốt nhất từ các nguồn trên. So sánh recipe bằng cùng validation và chỉ chốt bằng development; giữ test ẩn cho Kaggle chấm.
+
+Bản sửa theo yêu cầu chỉ khác backbone đặt USE_PRETRAINED=False cho mọi thành viên. ImageNet pretrained trong bảng tham khảo là hướng ablation riêng cho backbone hỗ trợ; không còn là mặc định của bảng chính. Không suy ra các model khởi tạo ngẫu nhiên sẽ đạt chất lượng tương đương giải pháp đoạt giải dùng pretrained/ensemble lớn.

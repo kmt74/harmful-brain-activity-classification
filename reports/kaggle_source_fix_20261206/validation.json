@@ -1,0 +1,282 @@
+{
+  "date": "2026-12-06",
+  "problem": "Kaggle kernel source must be less than 1 megabyte",
+  "old_manh_notebook_bytes": 1137504,
+  "new_notebook_bytes_min": 854475,
+  "new_notebook_bytes_max": 854543,
+  "source_budget_bytes": 900000,
+  "unit_tests": {
+    "passed": 49,
+    "deselected": 1,
+    "excluded": "test_train_and_final_test_boundary: no neural training locally"
+  },
+  "notebooks": [
+    {
+      "file": "00_shared_hms_pipeline.ipynb",
+      "sha256": "1ca629003956b6e9b8376eb81c04eabc149c01bde4c6bbbef51b8db53d774b23",
+      "status": "PASS",
+      "cells": 9,
+      "preflight": {
+        "status": "PASS",
+        "checked_windows": 32,
+        "development_patient_overlap": 0,
+        "full_fit_rows": 106800,
+        "model_executed": false
+      },
+      "model_executed": false,
+      "training": false,
+      "size": {
+        "ipynb_bytes": 851075,
+        "ascii_json_bytes": 853530,
+        "all_cell_source_bytes": 848377,
+        "code_source_bytes": 843208
+      },
+      "ready_size": {
+        "ipynb_bytes": 70404,
+        "ascii_json_bytes": 72201,
+        "all_cell_source_bytes": 64425,
+        "code_source_bytes": 60959
+      },
+      "common_pipeline": {
+        "protocol_sha256": "d162c3d512679fec56e127d25a9d98f9c74cd8602e84ce3a00bbd6a12fe1b13f",
+        "runtime_sha256": "a649d6fd75fa0d7d2dab791869dfda1664dd2c61ccec866e1a29fbb2b7a30125",
+        "split_sha256": "097411c9163abb124ac8257d9955e3c895ba97d469c08ade2f1d84f6f082eb0c"
+      },
+      "strict_backbone_comparison": true,
+      "executor": "inline",
+      "actual_file_bytes": 854543
+    },
+    {
+      "file": "01_tien_small_cnn.ipynb",
+      "sha256": "b1f79eebc25497e5386c344019ce67776662aedb6ef70a7ebdc94685fe8f7b01",
+      "status": "PASS",
+      "cells": 9,
+      "preflight": {
+        "status": "PASS",
+        "checked_windows": 32,
+        "development_patient_overlap": 0,
+        "full_fit_rows": 106800,
+        "model_executed": false
+      },
+      "model_executed": false,
+      "training": false,
+      "size": {
+        "ipynb_bytes": 851007,
+        "ascii_json_bytes": 853450,
+        "all_cell_source_bytes": 848309,
+        "code_source_bytes": 843167
+      },
+      "ready_size": {
+        "ipynb_bytes": 70350,
+        "ascii_json_bytes": 72135,
+        "all_cell_source_bytes": 64371,
+        "code_source_bytes": 60932
+      },
+      "common_pipeline": {
+        "protocol_sha256": "d162c3d512679fec56e127d25a9d98f9c74cd8602e84ce3a00bbd6a12fe1b13f",
+        "runtime_sha256": "a649d6fd75fa0d7d2dab791869dfda1664dd2c61ccec866e1a29fbb2b7a30125",
+        "split_sha256": "097411c9163abb124ac8257d9955e3c895ba97d469c08ade2f1d84f6f082eb0c"
+      },
+      "strict_backbone_comparison": true,
+      "executor": "inline",
+      "actual_file_bytes": 854475
+    },
+    {
+      "file": "02_nhuong_resnet18.ipynb",
+      "sha256": "2a1893ea1a55564a84543f7a774d539b7c392f0191861138a8e03f0e3230e7bc",
+      "status": "PASS",
+      "cells": 9,
+      "preflight": {
+        "status": "PASS",
+        "checked_windows": 32,
+        "development_patient_overlap": 0,
+        "full_fit_rows": 106800,
+        "model_executed": false
+      },
+      "model_executed": false,
+      "training": false,
+      "size": {
+        "ipynb_bytes": 851009,
+        "ascii_json_bytes": 853462,
+        "all_cell_source_bytes": 848311,
+        "code_source_bytes": 843168
+      },
+      "ready_size": {
+        "ipynb_bytes": 70353,
+        "ascii_json_bytes": 72148,
+        "all_cell_source_bytes": 64374,
+        "code_source_bytes": 60933
+      },
+      "common_pipeline": {
+        "protocol_sha256": "d162c3d512679fec56e127d25a9d98f9c74cd8602e84ce3a00bbd6a12fe1b13f",
+        "runtime_sha256": "a649d6fd75fa0d7d2dab791869dfda1664dd2c61ccec866e1a29fbb2b7a30125",
+        "split_sha256": "097411c9163abb124ac8257d9955e3c895ba97d469c08ade2f1d84f6f082eb0c"
+      },
+      "strict_backbone_comparison": true,
+      "executor": "inline",
+      "actual_file_bytes": 854477
+    },
+    {
+      "file": "03_thao_efficientnet_b0.ipynb",
+      "sha256": "1db39828315ab9015d9ab29dcfa794c8af0bbcd9126763289075da572d7b35a5",
+      "status": "PASS",
+      "cells": 9,
+      "preflight": {
+        "status": "PASS",
+        "checked_windows": 32,
+        "development_patient_overlap": 0,
+        "full_fit_rows": 106800,
+        "model_executed": false
+      },
+      "model_executed": false,
+      "training": false,
+      "size": {
+        "ipynb_bytes": 851019,
+        "ascii_json_bytes": 853462,
+        "all_cell_source_bytes": 848321,
+        "code_source_bytes": 843173
+      },
+      "ready_size": {
+        "ipynb_bytes": 70356,
+        "ascii_json_bytes": 72141,
+        "all_cell_source_bytes": 64377,
+        "code_source_bytes": 60938
+      },
+      "common_pipeline": {
+        "protocol_sha256": "d162c3d512679fec56e127d25a9d98f9c74cd8602e84ce3a00bbd6a12fe1b13f",
+        "runtime_sha256": "a649d6fd75fa0d7d2dab791869dfda1664dd2c61ccec866e1a29fbb2b7a30125",
+        "split_sha256": "097411c9163abb124ac8257d9955e3c895ba97d469c08ade2f1d84f6f082eb0c"
+      },
+      "strict_backbone_comparison": true,
+      "executor": "inline",
+      "actual_file_bytes": 854487
+    },
+    {
+      "file": "04_manh_efficientnetv2_b3.ipynb",
+      "sha256": "eca69f8bcd89265afd842d92dc92b27629ace48221175e8423152ae7c6f59f2c",
+      "status": "PASS",
+      "cells": 9,
+      "preflight": {
+        "status": "PASS",
+        "checked_windows": 32,
+        "development_patient_overlap": 0,
+        "full_fit_rows": 106800,
+        "model_executed": false
+      },
+      "model_executed": false,
+      "training": false,
+      "size": {
+        "ipynb_bytes": 851041,
+        "ascii_json_bytes": 853484,
+        "all_cell_source_bytes": 848343,
+        "code_source_bytes": 843190
+      },
+      "ready_size": {
+        "ipynb_bytes": 70361,
+        "ascii_json_bytes": 72146,
+        "all_cell_source_bytes": 64382,
+        "code_source_bytes": 60943
+      },
+      "common_pipeline": {
+        "protocol_sha256": "d162c3d512679fec56e127d25a9d98f9c74cd8602e84ce3a00bbd6a12fe1b13f",
+        "runtime_sha256": "a649d6fd75fa0d7d2dab791869dfda1664dd2c61ccec866e1a29fbb2b7a30125",
+        "split_sha256": "097411c9163abb124ac8257d9955e3c895ba97d469c08ade2f1d84f6f082eb0c"
+      },
+      "strict_backbone_comparison": true,
+      "executor": "inline",
+      "actual_file_bytes": 854509
+    },
+    {
+      "file": "05_kien_convnext_tiny.ipynb",
+      "sha256": "c6b90ccd008a785a22b33d6f6f845e2dbd18078f934b86e3f663e969e2967c9f",
+      "status": "PASS",
+      "cells": 9,
+      "preflight": {
+        "status": "PASS",
+        "checked_windows": 32,
+        "development_patient_overlap": 0,
+        "full_fit_rows": 106800,
+        "model_executed": false
+      },
+      "model_executed": false,
+      "training": false,
+      "size": {
+        "ipynb_bytes": 851013,
+        "ascii_json_bytes": 853458,
+        "all_cell_source_bytes": 848315,
+        "code_source_bytes": 843170
+      },
+      "ready_size": {
+        "ipynb_bytes": 70352,
+        "ascii_json_bytes": 72139,
+        "all_cell_source_bytes": 64373,
+        "code_source_bytes": 60935
+      },
+      "common_pipeline": {
+        "protocol_sha256": "d162c3d512679fec56e127d25a9d98f9c74cd8602e84ce3a00bbd6a12fe1b13f",
+        "runtime_sha256": "a649d6fd75fa0d7d2dab791869dfda1664dd2c61ccec866e1a29fbb2b7a30125",
+        "split_sha256": "097411c9163abb124ac8257d9955e3c895ba97d469c08ade2f1d84f6f082eb0c"
+      },
+      "strict_backbone_comparison": true,
+      "executor": "inline",
+      "actual_file_bytes": 854481
+    },
+    {
+      "file": "06_tien_efficientnet_b2.ipynb",
+      "sha256": "4ed10856dee04fe4ee5c9471b635fde5c704f7efe4d242672bc2427ba2386715",
+      "status": "PASS",
+      "cells": 9,
+      "preflight": {
+        "status": "PASS",
+        "checked_windows": 32,
+        "development_patient_overlap": 0,
+        "full_fit_rows": 106800,
+        "model_executed": false
+      },
+      "model_executed": false,
+      "training": false,
+      "size": {
+        "ipynb_bytes": 851063,
+        "ascii_json_bytes": 853526,
+        "all_cell_source_bytes": 848365,
+        "code_source_bytes": 843201
+      },
+      "ready_size": {
+        "ipynb_bytes": 70388,
+        "ascii_json_bytes": 72193,
+        "all_cell_source_bytes": 64409,
+        "code_source_bytes": 60954
+      },
+      "common_pipeline": {
+        "protocol_sha256": "d162c3d512679fec56e127d25a9d98f9c74cd8602e84ce3a00bbd6a12fe1b13f",
+        "runtime_sha256": "a649d6fd75fa0d7d2dab791869dfda1664dd2c61ccec866e1a29fbb2b7a30125",
+        "split_sha256": "097411c9163abb124ac8257d9955e3c895ba97d469c08ade2f1d84f6f082eb0c"
+      },
+      "strict_backbone_comparison": true,
+      "executor": "inline",
+      "actual_file_bytes": 854531
+    }
+  ],
+  "common_pipeline": {
+    "protocol_sha256": "d162c3d512679fec56e127d25a9d98f9c74cd8602e84ce3a00bbd6a12fe1b13f",
+    "runtime_sha256": "a649d6fd75fa0d7d2dab791869dfda1664dd2c61ccec866e1a29fbb2b7a30125",
+    "split_sha256": "097411c9163abb124ac8257d9955e3c895ba97d469c08ade2f1d84f6f082eb0c"
+  },
+  "initialization": "random for every backbone, USE_PRETRAINED=False",
+  "mapping_changed": false,
+  "model_constructed": false,
+  "model_trained": false,
+  "actual_weights_inference_tested": false,
+  "check_executor": "Exact notebook cells executed inline in isolated Python namespaces; no local Jupyter kernel or Kaggle GPU execution",
+  "checks": [
+    "all notebook and generated submit JSON/source below budget",
+    "identical config except member/backbone/default template mode",
+    "identical runtime, effective protocol and frozen split hashes",
+    "real metadata plus 32 windows per notebook; patient overlap zero",
+    "all-mode stage orchestration and final ZIP/evaluation with Python sentinels only",
+    "offline submit ready with fixed logits, train/model construction forbidden",
+    "notebook console/traceback/error status/environment logging",
+    "atomic checkpoint serialization failure preserves prior target",
+    "sample errors preserve cause and IDs/offset"
+  ]
+}

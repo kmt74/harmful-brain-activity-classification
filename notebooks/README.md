@@ -1,5 +1,7 @@
 # Notebook HMS hiện hành — v7
 
+**Bản sửa Kaggle 1 MB:** tải lại file mới khoảng 855 KB, mapping giữ nguyên. Tất cả mặc định USE_PRETRAINED=False để chỉ khác backbone. Đối chiếu pipeline_contract.json; giữ notebook.log/environment.json/notebook_status.json và log/checkpoint từng stage khi debug. ZIP RunAll trước bản sửa vẫn chứa file vượt giới hạn, không dùng lại để import.
+
 Mỗi notebook độc lập với repo, có sẵn mapping bệnh nhân, tiền xử lý, hybrid loss, model, checkpoint, log và đánh giá ở cell cuối. [Giao thức đầy đủ](../docs/COMPETITION_V7.md), [cách chạy trên Kaggle](../docs/KAGGLE_SETUP.md), [nguồn tham khảo](../docs/HMS_SOTA_REVIEW_V7.md).
 
 | Notebook | Thành viên | Model |
