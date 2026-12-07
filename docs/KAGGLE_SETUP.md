@@ -2,7 +2,9 @@
 
 Bản cập nhật 06/12/2026 có **MODE="all"**: một lần Run All tự chạy development → chọn epoch → khởi tạo model mới → train toàn bộ → xuất thử submission. Mọi người không cần đổi MODE giữa hai lần train. Lần nộp chính thức dùng file **submit_ready.ipynb** được sinh sẵn và chỉ chạy suy luận.
 
-**Dùng file mới đã sửa lỗi source >1 MB**, không import lại ZIP RunAll cũ. Mỗi notebook mới khoảng 855 KB, đã kiểm cả JSON/source và file submit sinh sẵn dưới budget 900 KB. Mapping không đổi. Bảng chính đặt USE_PRETRAINED=False cho mọi người để chỉ khác backbone.
+**Bản dễ đọc 07/12/2026 có 62 cell / khoảng 344 KB**, không còn nạp toàn bộ code từ chuỗi nén. Các hàm và vòng train hiện trực tiếp; chỉ payload mapping và bản sidecar/submit dự phòng còn nén. Source/file submit vẫn dưới budget 900 KB; mapping khôi phục phải khớp checksum cũ. Bảng chính đặt USE_PRETRAINED=False cho mọi người để chỉ khác backbone.
+
+Các mục trong notebook: 1 cấu hình; 2 thư viện/log; 3–8 nhãn/metric/preprocessing/loss/dataset/backbone/loader; 9–15 kiểm split, protocol, checkpoint và code train/evaluation chung; 16–21 mapping, dữ liệu thật, audit, preflight và prior; 22–23 development/reload; 24–25 chọn epoch/full fit; 26 tạo file nộp; 27 inference; 28 đánh giá cuối và ZIP. MODE all vẫn Run All một lần; các guard theo MODE quyết định cell nào thực thi.
 
 Một phiên all cần đủ thời gian/quota GPU cho cả hai giai đoạn. Chưa đo thời gian của các model; nếu không đủ thì dùng cách tách phiên ở phần dưới. Không gộp việc train vào phiên nộp Kaggle: test công khai chỉ là ví dụ, còn khi chấm Kaggle chạy lại notebook trên test ẩn, Internet tắt và có giới hạn thời gian theo trang cuộc thi.
 

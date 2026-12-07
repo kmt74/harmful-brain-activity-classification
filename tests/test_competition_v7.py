@@ -29,6 +29,10 @@ def embedded_ready(book):
     return json.loads(zlib.decompress(base64.b64decode(packed)).decode("utf-8"))
 
 
+def tagged_source(book, tag):
+    return "\n\n".join("".join(c["source"]) for c in book["cells"] if tag in c["metadata"].get("tags",[]))
+
+
 @pytest.fixture
 def v7(monkeypatch):
     monkeypatch.setattr(shared, "PROTOCOL", copy.deepcopy(shared.LEGACY_PROTOCOL_V5))
@@ -63,6 +67,26 @@ def test_full_scope_uses_every_label_and_development_keeps_patients_apart(v7, tm
     assert manifest["protocol"]["final_fit_scope"].startswith("all_labeled_rows")
     with pytest.raises(ValueError, match="no internal test"):
         shared.evaluate_test_once(None, frame, tmp_path, tmp_path, unlock=True)
+
+
+def test_compact_split_restores_identical_csv_even_when_metadata_are_shuffled(v7,tmp_path):
+    metadata,mapping=tiny_metadata()
+    source=tmp_path/"mapping.csv";mapping.to_csv(source,index=False)
+    frame,manifest=shared.freeze_or_load_split(metadata,tmp_path/"frozen",create=True,existing_folds=source)
+    original=(tmp_path/"frozen/train_folds.csv").read_bytes()
+    folds=frame.sort_values("label_id").fold.to_numpy(dtype=np.uint8).tobytes()
+    packed=base64.b64encode(zlib.compress(folds)).decode()
+    shared.restore_official_fold_vector(tmp_path/"restored",packed,manifest,manifest["fold_sha256"],metadata.sample(frac=1,random_state=5))
+    assert (tmp_path/"restored/train_folds.csv").read_bytes()==original
+    bad=bytes([(folds[0]+1)%10])+folds[1:]
+    with pytest.raises(ValueError,match="reconstructed checksum"):
+        shared.restore_official_fold_vector(tmp_path/"restored",base64.b64encode(zlib.compress(bad)),manifest,manifest["fold_sha256"],metadata)
+    with pytest.raises(ValueError,match="vector length"):
+        shared.restore_official_fold_vector(tmp_path/"restored",base64.b64encode(zlib.compress(folds[:-1])),manifest,manifest["fold_sha256"],metadata)
+    changed=metadata.copy();changed.loc[0,"other_vote"]+=1
+    with pytest.raises(ValueError,match="metadata mismatch"):
+        shared.restore_official_fold_vector(tmp_path/"restored",packed,manifest,manifest["fold_sha256"],changed)
+    assert (tmp_path/"restored/train_folds.csv").read_bytes()==original
 
 
 def fake_spectrogram():
@@ -188,18 +212,18 @@ def test_hidden_submit_uses_current_metadata_not_one_row_public_template(v7, tmp
         book=json.loads((Path(__file__).resolve().parents[1]/"notebooks/01_tien_small_cnn.ipynb").read_text(encoding="utf-8"))
         ready=embedded_ready(book)
         config={}
-        exec("".join(ready["cells"][1]["source"]),config)
+        exec(tagged_source(ready,"configuration"),config)
         assert config["MODE"]=="submit" and not config["PACK_OUTPUT"]
         env={**config,**env}
-        exec("".join(ready["cells"][3]["source"]),env)
-        exec("".join(ready["cells"][4]["source"]),env)
+        exec(tagged_source(ready,"runtime"),env)
+        exec(tagged_source(ready,"official-split"),env)
         env["build_competition_model"]=literal_factory
         env["v7_loader"]=support.v7_loader
         def forbid_train(*a, **kw): raise AssertionError("Offline ready notebook must never train")
         env["train_common"]=forbid_train
         monkeypatch.setattr(torch.nn.Module,"__init__",forbid_train)
         monkeypatch.setattr(torch.optim.Optimizer,"__init__",forbid_train)
-        workflow="".join(ready["cells"][6]["source"])
+        workflow=tagged_source(ready,"workflow")
     exec(compile(workflow, "submit-workflow-fixture", "exec"), env)
     if ready_offline:
         exec("".join(ready["cells"][-1]["source"]),env)
@@ -268,7 +292,7 @@ def test_all_orchestrates_development_then_fresh_full_fit_without_training(v7, t
     root=Path(__file__).resolve().parents[1]
     book=json.loads((root/"notebooks/01_tien_small_cnn.ipynb").read_text(encoding="utf-8"))
     ready=json.dumps(embedded_ready(book))
-    workflow="".join(next(c for c in book["cells"] if "workflow" in c["metadata"].get("tags",[]))["source"])
+    workflow=tagged_source(book,"workflow")
     out=tmp_path/"output"
     env={**vars(shared),"MODE":"all","DATA_ROOT":data,"OUT_DIR":out,"SPLIT_DIR":out/"split",
         "SUBMISSION_PATH":out/"submission.csv","MODEL_NAME":"small_cnn","RESTORE_RUN_DIR":None,
@@ -277,7 +301,8 @@ def test_all_orchestrates_development_then_fresh_full_fit_without_training(v7, t
         "LOSS_MODE":"hybrid","OFFICIAL_MAPPING_ZLIB":"unused-fixture","OFFICIAL_MANIFEST":manifest,
         "OFFICIAL_SHA256":manifest["fold_sha256"],"RUNTIME_SOURCE":"# software fixture only",
         "NUM_WORKERS":0,"FULL_EPOCHS":None,"MAKE_PUBLIC_PREVIEW":True,"SUBMISSION_NOTEBOOK_JSON":ready,
-        "restore_official_split":lambda *a:None,"freeze_or_load_split":lambda *a,**kw:(frame,manifest),
+        "restore_official_split":lambda *a:None,"restore_official_fold_vector":lambda *a:None,
+        "freeze_or_load_split":lambda *a,**kw:(frame,manifest),
         "V7SpectrogramDataset":PreflightOnly,"build_competition_model":plain_initialization,
         "train_common":software_stage,"verify_validation_reload":reload_fixture,
         "export_run_evaluation":evaluation_fixture,"MEMBER":"software_fixture_only","PACK_OUTPUT":True,

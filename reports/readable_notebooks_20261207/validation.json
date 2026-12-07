@@ -1,0 +1,268 @@
+{
+  "date": "2026-12-07",
+  "baseline_commit": "fa2b5dc8d71ca3143d721c559359054d0b10da1e",
+  "notebooks": [
+    {
+      "file": "00_shared_hms_pipeline.ipynb",
+      "sha256": "3c32aa5ba50c2882517388b84c4d96cc68d2802257b56a08e761775c74ee2647",
+      "status": "PASS",
+      "cells": 62,
+      "preflight": {
+        "status": "PASS",
+        "checked_windows": 32,
+        "development_patient_overlap": 0,
+        "full_fit_rows": 106800,
+        "model_executed": false
+      },
+      "model_executed": false,
+      "training": false,
+      "size": {
+        "ipynb_bytes": 324344,
+        "ascii_json_bytes": 328938,
+        "all_cell_source_bytes": 309680,
+        "code_source_bytes": 298972
+      },
+      "ready_size": {
+        "ipynb_bytes": 180811,
+        "ascii_json_bytes": 184747,
+        "all_cell_source_bytes": 146345,
+        "code_source_bytes": 137340
+      },
+      "common_pipeline": {
+        "protocol_sha256": "d162c3d512679fec56e127d25a9d98f9c74cd8602e84ce3a00bbd6a12fe1b13f",
+        "runtime_sha256": "b78d93027643de7bfcbe647a0b2090d27670ac0d3f598d3bd13deff70d30778b",
+        "split_sha256": "097411c9163abb124ac8257d9955e3c895ba97d469c08ade2f1d84f6f082eb0c"
+      },
+      "strict_backbone_comparison": true,
+      "executor": "inline",
+      "actual_file_bytes": 344131
+    },
+    {
+      "file": "01_tien_small_cnn.ipynb",
+      "sha256": "3f1a1ca0df3163891894cc1520fbb7242918c805075a30eb6f092c0d70a1d377",
+      "status": "PASS",
+      "cells": 62,
+      "preflight": {
+        "status": "PASS",
+        "checked_windows": 32,
+        "development_patient_overlap": 0,
+        "full_fit_rows": 106800,
+        "model_executed": false
+      },
+      "model_executed": false,
+      "training": false,
+      "size": {
+        "ipynb_bytes": 324280,
+        "ascii_json_bytes": 328862,
+        "all_cell_source_bytes": 309616,
+        "code_source_bytes": 298935
+      },
+      "ready_size": {
+        "ipynb_bytes": 180757,
+        "ascii_json_bytes": 184681,
+        "all_cell_source_bytes": 146291,
+        "code_source_bytes": 137313
+      },
+      "common_pipeline": {
+        "protocol_sha256": "d162c3d512679fec56e127d25a9d98f9c74cd8602e84ce3a00bbd6a12fe1b13f",
+        "runtime_sha256": "b78d93027643de7bfcbe647a0b2090d27670ac0d3f598d3bd13deff70d30778b",
+        "split_sha256": "097411c9163abb124ac8257d9955e3c895ba97d469c08ade2f1d84f6f082eb0c"
+      },
+      "strict_backbone_comparison": true,
+      "executor": "inline",
+      "actual_file_bytes": 344067
+    },
+    {
+      "file": "02_nhuong_resnet18.ipynb",
+      "sha256": "cb81c5b4a8aa4e89faa4a72cbf16cd16db460812339d5dddf080f16612cf5bdf",
+      "status": "PASS",
+      "cells": 62,
+      "preflight": {
+        "status": "PASS",
+        "checked_windows": 32,
+        "development_patient_overlap": 0,
+        "full_fit_rows": 106800,
+        "model_executed": false
+      },
+      "model_executed": false,
+      "training": false,
+      "size": {
+        "ipynb_bytes": 324240,
+        "ascii_json_bytes": 328840,
+        "all_cell_source_bytes": 309576,
+        "code_source_bytes": 298928
+      },
+      "ready_size": {
+        "ipynb_bytes": 180726,
+        "ascii_json_bytes": 184668,
+        "all_cell_source_bytes": 146260,
+        "code_source_bytes": 137314
+      },
+      "common_pipeline": {
+        "protocol_sha256": "d162c3d512679fec56e127d25a9d98f9c74cd8602e84ce3a00bbd6a12fe1b13f",
+        "runtime_sha256": "b78d93027643de7bfcbe647a0b2090d27670ac0d3f598d3bd13deff70d30778b",
+        "split_sha256": "097411c9163abb124ac8257d9955e3c895ba97d469c08ade2f1d84f6f082eb0c"
+      },
+      "strict_backbone_comparison": true,
+      "executor": "inline",
+      "actual_file_bytes": 344027
+    },
+    {
+      "file": "03_thao_efficientnet_b0.ipynb",
+      "sha256": "adb038aa60c7369b13d9849b4bedd2c437316863b11242c6fdb92f380144c64b",
+      "status": "PASS",
+      "cells": 62,
+      "preflight": {
+        "status": "PASS",
+        "checked_windows": 32,
+        "development_patient_overlap": 0,
+        "full_fit_rows": 106800,
+        "model_executed": false
+      },
+      "model_executed": false,
+      "training": false,
+      "size": {
+        "ipynb_bytes": 324245,
+        "ascii_json_bytes": 328827,
+        "all_cell_source_bytes": 309581,
+        "code_source_bytes": 298925
+      },
+      "ready_size": {
+        "ipynb_bytes": 180732,
+        "ascii_json_bytes": 184656,
+        "all_cell_source_bytes": 146266,
+        "code_source_bytes": 137319
+      },
+      "common_pipeline": {
+        "protocol_sha256": "d162c3d512679fec56e127d25a9d98f9c74cd8602e84ce3a00bbd6a12fe1b13f",
+        "runtime_sha256": "b78d93027643de7bfcbe647a0b2090d27670ac0d3f598d3bd13deff70d30778b",
+        "split_sha256": "097411c9163abb124ac8257d9955e3c895ba97d469c08ade2f1d84f6f082eb0c"
+      },
+      "strict_backbone_comparison": true,
+      "executor": "inline",
+      "actual_file_bytes": 344032
+    },
+    {
+      "file": "04_manh_efficientnetv2_b3.ipynb",
+      "sha256": "94eb119b4019cf12353f43701572b1ddb77eee857db9ea62e7673468bc7a652f",
+      "status": "PASS",
+      "cells": 62,
+      "preflight": {
+        "status": "PASS",
+        "checked_windows": 32,
+        "development_patient_overlap": 0,
+        "full_fit_rows": 106800,
+        "model_executed": false
+      },
+      "model_executed": false,
+      "training": false,
+      "size": {
+        "ipynb_bytes": 324289,
+        "ascii_json_bytes": 328887,
+        "all_cell_source_bytes": 309625,
+        "code_source_bytes": 298946
+      },
+      "ready_size": {
+        "ipynb_bytes": 180755,
+        "ascii_json_bytes": 184695,
+        "all_cell_source_bytes": 146289,
+        "code_source_bytes": 137324
+      },
+      "common_pipeline": {
+        "protocol_sha256": "d162c3d512679fec56e127d25a9d98f9c74cd8602e84ce3a00bbd6a12fe1b13f",
+        "runtime_sha256": "b78d93027643de7bfcbe647a0b2090d27670ac0d3f598d3bd13deff70d30778b",
+        "split_sha256": "097411c9163abb124ac8257d9955e3c895ba97d469c08ade2f1d84f6f082eb0c"
+      },
+      "strict_backbone_comparison": true,
+      "executor": "inline",
+      "actual_file_bytes": 344076
+    },
+    {
+      "file": "05_kien_convnext_tiny.ipynb",
+      "sha256": "4e9b78863af4bf8fe373717cb5a17c374a46f09f0d2891e33c4e49739ffdeb20",
+      "status": "PASS",
+      "cells": 62,
+      "preflight": {
+        "status": "PASS",
+        "checked_windows": 32,
+        "development_patient_overlap": 0,
+        "full_fit_rows": 106800,
+        "model_executed": false
+      },
+      "model_executed": false,
+      "training": false,
+      "size": {
+        "ipynb_bytes": 324217,
+        "ascii_json_bytes": 328805,
+        "all_cell_source_bytes": 309553,
+        "code_source_bytes": 298914
+      },
+      "ready_size": {
+        "ipynb_bytes": 180714,
+        "ascii_json_bytes": 184644,
+        "all_cell_source_bytes": 146248,
+        "code_source_bytes": 137316
+      },
+      "common_pipeline": {
+        "protocol_sha256": "d162c3d512679fec56e127d25a9d98f9c74cd8602e84ce3a00bbd6a12fe1b13f",
+        "runtime_sha256": "b78d93027643de7bfcbe647a0b2090d27670ac0d3f598d3bd13deff70d30778b",
+        "split_sha256": "097411c9163abb124ac8257d9955e3c895ba97d469c08ade2f1d84f6f082eb0c"
+      },
+      "strict_backbone_comparison": true,
+      "executor": "inline",
+      "actual_file_bytes": 344004
+    },
+    {
+      "file": "06_tien_efficientnet_b2.ipynb",
+      "sha256": "00a79e18e224e44d263a1b204140c0820b46116ef0659fd5796512b29e0c307a",
+      "status": "PASS",
+      "cells": 62,
+      "preflight": {
+        "status": "PASS",
+        "checked_windows": 32,
+        "development_patient_overlap": 0,
+        "full_fit_rows": 106800,
+        "model_executed": false
+      },
+      "model_executed": false,
+      "training": false,
+      "size": {
+        "ipynb_bytes": 324300,
+        "ascii_json_bytes": 328919,
+        "all_cell_source_bytes": 309636,
+        "code_source_bytes": 298957
+      },
+      "ready_size": {
+        "ipynb_bytes": 180771,
+        "ascii_json_bytes": 184732,
+        "all_cell_source_bytes": 146305,
+        "code_source_bytes": 137335
+      },
+      "common_pipeline": {
+        "protocol_sha256": "d162c3d512679fec56e127d25a9d98f9c74cd8602e84ce3a00bbd6a12fe1b13f",
+        "runtime_sha256": "b78d93027643de7bfcbe647a0b2090d27670ac0d3f598d3bd13deff70d30778b",
+        "split_sha256": "097411c9163abb124ac8257d9955e3c895ba97d469c08ade2f1d84f6f082eb0c"
+      },
+      "strict_backbone_comparison": true,
+      "executor": "inline",
+      "actual_file_bytes": 344087
+    }
+  ],
+  "unit_tests": {
+    "passed": 51,
+    "deselected": 1,
+    "excluded": "neural training fixture"
+  },
+  "existing_shared_protocol_ast_unchanged": true,
+  "all_configuration_ast_unchanged": true,
+  "effective_protocol_hash_unchanged": true,
+  "canonical_full_mapping_sha256_unchanged": true,
+  "new_encoding": "uint8 fold vector aligned to metadata sorted by label_id; metadata hash then reconstructed CSV hash checked before use",
+  "visible_runtime_code": true,
+  "cell_count": 62,
+  "code_cells": 30,
+  "neural_model_constructed": false,
+  "model_trained": false,
+  "kaggle_gpu_or_commit_verified": false,
+  "logger_change": "bounded retry for transient Windows JSON file sharing locks only"
+}

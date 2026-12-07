@@ -1,6 +1,7 @@
 """Build standalone v7 notebooks: all/check/develop/full_train/submit, no execution."""
 import ast
 import copy
+import csv
 import base64
 import hashlib
 import json
@@ -59,6 +60,109 @@ def verify_source_budget(book, label):
     if max(sizes.values()) >= SOURCE_BUDGET_BYTES:
         raise ValueError(f"{label} exceeds {SOURCE_BUDGET_BYTES}-byte release budget: {sizes}")
     return sizes
+
+
+def split_code(source, markers):
+    """Split visible definitions at reviewed top-level function/class boundaries."""
+    starts=[0]+[source.index(marker) for marker in markers]+[len(source)]
+    return [source[a:b].strip() for a,b in zip(starts,starts[1:])]
+
+
+def readable_cells(old, runtime, model):
+    """Keep the reviewed program; expose definitions and execution as named cells."""
+    result=[old[0],cell("markdown",'''\
+    ## Cách đọc và chạy notebook này
+    Các hàm xử lý dữ liệu, loss, model, training và evaluation đều hiện code bên dưới.
+    Chạy lần lượt từ trên xuống, hoặc Save Version / Run All với MODE="all".
+    MODE="check" chỉ kiểm dữ liệu; MODE="submit" bỏ qua mọi cell đọc train.csv và train model.
+    Các cell chuẩn bị chia tập → kiểm phân phối → train development → reload/evaluate → full train → submission được tách riêng.
+    Mapping nhúng chỉ lưu chuỗi fold theo label_id đã sắp xếp; khi phục hồi phải khớp checksum CSV cũ từng byte.
+    ''')]
+    def section(title, description, code, tag, *, is_runtime=False):
+        result.append(cell("markdown",f"## {title}\n\n{description}"))
+        entry=cell("code",logged_source(code,tag),tag)
+        if is_runtime:entry["metadata"]["tags"].append("runtime")
+        result.append(entry)
+    result += [cell("markdown","## 1. Cấu hình dùng chung\n\nChỉ MEMBER và MODEL_NAME khác giữa các thành viên. Giữ seed, batch, loss, input và khởi tạo giống nhau; pretrained là ablation riêng. Các đường dẫn Input có thể tự dò hoặc đặt rõ."),old[1]]
+    bootstrap=cell("code",inline("notebook_support")+"\nimport base64,zlib,hashlib\n"+logged_source(
+        "import torch\nimport numpy as np\nimport pandas as pd\n"
+        "print('Torch:',torch.__version__,'CUDA available:',torch.cuda.is_available())\n"
+        "print('Mode:',MODE,'Member:',MEMBER,'Backbone:',MODEL_NAME)","dependencies"),"dependencies")
+    bootstrap["metadata"]["tags"].append("runtime")
+    result += [cell("markdown","## 2. Thư viện và log từ đầu phiên\n\nLogger dùng thư viện chuẩn, chạy trước khi import torch. Thiếu dependency hoặc lỗi ở cell sau sẽ có traceback trong notebook.log; environment.json ghi phiên bản để tái lập. Chưa khởi tạo model ở bước này."),bootstrap]
+    section("3. Sáu lớp, nhãn mềm và metric", "Chuẩn hóa sáu vote thành phân bố q, giữ expert consensus cho accuracy/F1. KL trên nhãn mềm là metric chọn epoch; không coi sáu lớp EEG là sáu bệnh.",
+        "\n\n".join(inline(n) for n in ("constants","targets","evaluation")),"targets-metrics",is_runtime=True)
+    section("4. Đọc Parquet và chuẩn hóa phổ", "Code lấy cửa sổ đúng offset 600 giây, sắp nhóm LL/RL/LP/RP, xử lý giá trị thiếu, log1p, clipping và chuẩn hóa theo cửa sổ. Không fit thống kê toàn bộ train/val chung.",
+        inline("spectrogram_dataset"),"spectrogram-base",is_runtime=True)
+    section("5. Hybrid loss hiện hành", "L = KL + 0,10 × Hard CE có gate + 0,05 × Focal có gate (gamma 2). Gate: ≥10 phiếu và q(consensus)≥0,8. Hai hạng phụ chia theo toàn batch. Soft CE chỉ theo dõi vì gradient trùng KL. Chưa có bằng chứng hybrid tốt hơn KL thuần; val/early stopping luôn KL.",
+        inline("losses"),"loss-definitions",is_runtime=True)
+    support=split_code(inline("competition_support"),["class V7SmallCNN", "def stage_rows"])
+    section("6. Dataset đa tỷ lệ và augmentation", "Bốn kênh phổ 600 giây + bốn kênh trung tâm ~50 giây resize thành input (8,100,300). Đây là hai view của cùng Kaggle spectrogram. Time/frequency masking chỉ train; val và test dùng cùng tiền xử lý không mask. Cache Parquet giới hạn để tránh giữ toàn bộ dữ liệu trong RAM.",
+        support[0],"dataset-definitions",is_runtime=True)
+    notes={"small_cnn":"Small CNN: Conv 16/32/64, GroupNorm, ReLU, MaxPool; global average pooling, dropout và Linear ra 6 logits.",
+        "resnet18":"ResNet-18 qua timm; thay input thành 8 kênh và classifier ra 6 logits.",
+        "efficientnet_b0":"EfficientNet-B0 qua timm; input 8 kênh, classifier 6 logits, dropout chung.",
+        "tf_efficientnetv2_b3":"EfficientNetV2-B3 qua tên đăng ký timm tf_efficientnetv2_b3.in1k; input 8 kênh, 6 logits.",
+        "convnext_tiny":"ConvNeXt-Tiny qua timm; input 8 kênh và classifier 6 logits.",
+        "efficientnet_b2":"EfficientNet-B2 qua timm, bản thử thêm cho Tiến; input 8 kênh và 6 logits."}
+    section("7. Backbone và factory dùng chung",notes[model]+" Tất cả mặc định pretrained=False để chỉ khác backbone. Cell này chỉ định nghĩa; model được khởi tạo trong cell train. Lưu tên/tag/version và kiểm kiến trúc khi reload.",
+        support[1],"model-definitions",is_runtime=True)
+    section("8. DataLoader, full-data scope và kiểm submission", "Development bỏ fold 1 khỏi train; final lấy toàn bộ frame và không có val. drop_last=False. Inference chỉ nạp final.pt đã hoàn thành, kiểm hash/config, đủ EEG ID và tổng xác suất mỗi hàng bằng 1; ensemble ghép theo ID.",
+        support[2],"loader-submission-definitions",is_runtime=True)
+    for name,title in [("split_design","Kiểm coverage bệnh nhân"),("split_design_v5","Ràng buộc metadata của mapping đã khóa"),("split_design_v6","Kiểm tương thích split lịch sử")]:
+        section("9. "+title,"Đây là các hàm hỗ trợ của thư viện chung. Notebook v7 chỉ phục hồi mapping đã khóa, không giải bài toán chia mới theo từng model và không dùng kết quả model để chọn split.",inline(name),"design-"+name,is_runtime=True)
+    pieces=split_code(inline("shared_protocol"),["def file_sha256", "def seed_everything", "def train_common", "def _train_common_impl", "def evaluate_test_once"])
+    descriptions=[
+        ("10. Protocol và cấu hình gốc", "V7 dùng patient validation ~90/10 rồi fresh full fit 100%. Giữ các hàm version cũ để tương thích thư viện; chế độ hiện hành được kích hoạt sau khi định nghĩa xong."),
+        ("11. Hash, phục hồi mapping và audit dữ liệu", "Kiểm metadata, group không giao nhau, coverage nhãn và checksum mapping. Chuỗi fold gọn được ghép với label_id của train.csv rồi phải tái tạo đúng CSV cũ, không phân bổ lại bệnh nhân."),
+        ("12. Seed, KL, checkpoint và reload", "Cùng seed, DataLoader và metric. Các helper ghi JSON/weights, hash artifact, nạp checkpoint đúng stage và đối chiếu lại toàn bộ dự đoán validation."),
+        ("13. Log vòng đời từng stage", "train_common ghi console, traceback, run_status.json và events.jsonl. Lỗi được re-raise. last.pt cho resume; stage development và full có thư mục riêng."),
+        ("14. Vòng train chung — code đầy đủ", "Cùng AdamW, AMP/GradScaler, clip gradient và cosine LR. Mỗi epoch validation KL, early stopping patience 4 và best checkpoint. Full train chạy số epoch chốt trước, kiểm đủ số dòng, không early stop trên val cũ. Resume khôi phục optimizer/scaler/scheduler/RNG."),
+        ("15. Export đánh giá", "Xuất summary/per-class, learning curve, confusion matrix và CSV dự đoán từ development. Hàm test nội bộ chỉ dành cho legacy; v7 chặn đường đi đó. Chưa có nhãn test ẩn trong notebook.")]
+    for i,(title,desc) in enumerate(descriptions):
+        section(title,desc,pieces[i]+("\nuse_protocol_v7()" if i==len(pieces)-1 else ""),"shared-definitions-"+str(i),is_runtime=True)
+    assets="".join(old[4]["source"])+"\nRUNTIME_SIDECAR_ZLIB = "+repr(compressed_text(runtime))+"\nRUNTIME_SOURCE = zlib.decompress(base64.b64decode(RUNTIME_SIDECAR_ZLIB)).decode('utf-8')\n"
+    section("16. Mapping chính thức và code sidecar", "Chỉ payload dữ liệu nhúng và bản code dự phòng được nén; các hàm vừa định nghĩa ở trên đều đọc được trực tiếp. Chưa train ở cell này. CSV mapping phục hồi phải có cùng SHA256 như bản đã thống nhất.",assets,"official-split")
+    lines=WORKFLOW.splitlines()
+    def code(nodes):
+        return textwrap.dedent("\n".join(lines[nodes[0].lineno-1:nodes[-1].end_lineno])).strip() if nodes else ""
+    def guarded(nodes,condition):
+        return "if "+condition+":\n"+textwrap.indent(code(nodes),"    ")
+    def assigns(node,name):
+        return isinstance(node,ast.Assign) and any(isinstance(t,ast.Name) and t.id==name for t in node.targets)
+    top=ast.parse(WORKFLOW).body
+    branch=top[-1]
+    helpers=[n for n in top[:-1] if isinstance(n,ast.FunctionDef)]
+    setup=[n for n in top[:-1] if not isinstance(n,ast.FunctionDef)]
+    section("17. Đường dẫn, khôi phục run và khởi động workflow", "Tự dò Input hoặc dùng đường dẫn đã cấu hình. Resume kiểm stage/model/recipe/checksum trước khi copy; không ghi đè run mới bằng checkpoint Input cũ.",code(helpers)+"\n"+code(setup),"workflow-setup")
+    body=branch.orelse
+    train_nodes=[n for n in body if isinstance(n,ast.If) and isinstance(n.test,ast.Compare) and isinstance(n.test.left,ast.Name) and n.test.left.id=="MODE" and isinstance(n.test.ops[0],ast.In)]
+    develop,full=train_nodes
+    prep=body[:body.index(develop)]
+    audit_at=next(i for i,n in enumerate(prep) if assigns(n,"audit"))
+    checks_at=next(i for i,n in enumerate(prep) if assigns(n,"checks"))
+    prior_at=next(i for i,n in enumerate(prep) if assigns(n,"prior"))
+    for title,desc,nodes,tag in [
+        ("18. Đọc metadata, phục hồi split và chốt recipe","Chỉ chạy khi không submit. Không chia ngẫu nhiên lại. Áp cấu hình ablation sau khi xác minh mapping; lưu recipe và pipeline_contract.json.",prep[:audit_at],"data-setup"),
+        ("19. Audit train/validation và chống leakage","Hiện số dòng/bệnh nhân/tỉ lệ nhãn; assert patient_id/eeg_id/spectrogram_id không giao nhau. Nhãn gần nhau không chứng minh phân bố tín hiệu giống hệt hoặc bảo đảm không overfit.",prep[audit_at:checks_at],"distribution-audit"),
+        ("20. Preflight 32 cửa sổ thật","Kiểm input đúng shape, hữu hạn, target khớp label_id và tổng vote. Không khởi tạo backbone; MODE check dừng trước mọi cell train.",prep[checks_at:prior_at],"data-preflight"),
+        ("21. Baseline phân bố nhãn và kiểm recipe","Prior chỉ tính từ development train rồi đánh giá trên val, làm mốc so sánh. Đây không phải kết quả model; print recipe để kiểm tra trước khi train.",prep[prior_at:],"prior-baseline")]:
+        section(title,desc,guarded(nodes,'MODE!="submit"'),tag)
+    db=develop.body; reload_at=next(i for i,n in enumerate(db) if assigns(n,"fresh"))
+    section("22. Train development", "MODE all/develop: fit 96.067 dòng, val 10.733 dòng theo bệnh nhân. GPU phải bật. Chọn best.pt theo KL, giữ last.pt để resume. Các MODE khác bỏ qua cell.",guarded(db[:reload_at],'MODE in {"develop","all"}'),"development-training")
+    section("23. Reload và đánh giá development", "Tạo model mới, nạp best.pt và đối chiếu dự đoán val. Xuất báo cáo/đồ thị, giữ best_epoch cho full fit; giải phóng model development trước khi khởi tạo full.",guarded(db[reload_at:],'MODE in {"develop","all"}'),"development-evaluation")
+    fb=full.body
+    fit_at=next(i for i,n in enumerate(fb) if isinstance(n,ast.Assign) and isinstance(n.value,ast.Call) and isinstance(n.value.func,ast.Name) and n.value.func.id=="train_common")
+    ready_at=next(i for i,n in enumerate(fb) if assigns(n,"ready"))
+    section("24. Chốt epoch và nguồn full fit", "MODE all lấy trực tiếp run vừa hoàn thành. MODE full_train dùng output develop đã gắn. Cùng recipe, số epoch mặc định best_epoch; khởi tạo mới, không warm-start dev weights.",guarded(fb[:fit_at],'MODE in {"full_train","all"}'),"full-selection")
+    section("25. Train đủ dữ liệu có nhãn", "Fit đủ 106.800 dòng mỗi epoch, validation_rows=0. Lưu final.pt/last.pt, provenance chọn epoch và full_fit_summary.json. Không báo val cũ của model full như held-out.",guarded(fb[fit_at:ready_at],'MODE in {"full_train","all"}'),"full-training")
+    section("26. Sinh notebook nộp và public preview", "Tạo submit_ready.ipynb cho phiên nộp riêng. MODE all có thể xuất thử public test, thường một dòng; đó chưa phải điểm/test ẩn Kaggle. Không cần đổi MODE giữa development và full.",guarded(fb[ready_at:],'MODE in {"full_train","all"}'),"ready-and-preview")
+    section("27. Offline inference để nộp Kaggle", "Chỉ MODE submit chạy cell này: đọc test.csv hiện tại, nạp full weights bằng pretrained=False, kiểm schema/ID/xác suất và tạo submission.csv. Gắn output full fit và tắt Internet trong phiên nộp.",guarded(branch.body,'MODE=="submit"'),"offline-submission")
+    result += [cell("markdown","## 28. Đánh giá cuối và đóng gói bàn giao\n\nDevelopment/all: bảng từng lớp, learning curve và confusion matrix lấy từ development. Full: số dòng, epoch và trọng số. Submit: file/schema, không bịa accuracy/F1 test ẩn. ZIP chứa log, config, checkpoint, predictions/evaluation và checksum; giữ URL version Kaggle để nhóm tổng hợp."),old[8]]
+    for c in result:
+        if c["cell_type"]=="code" and any(t in c["metadata"].get("tags",[]) for t in ["workflow-setup","data-setup","distribution-audit","data-preflight","prior-baseline","development-training","development-evaluation","full-selection","full-training","ready-and-preview","offline-submission"]):
+            c["metadata"]["tags"].append("workflow")
+    return result
 
 
 WORKFLOW = '''
@@ -158,7 +262,7 @@ if MODE=="submit":
 else:
     root=locate_root(); SPEC_DIR=root/"train_spectrograms"
     metadata=pd.read_csv(root/"train.csv")
-    restore_official_split(SPLIT_DIR,OFFICIAL_MAPPING_ZLIB,OFFICIAL_MANIFEST,OFFICIAL_SHA256)
+    restore_official_fold_vector(SPLIT_DIR,OFFICIAL_MAPPING_ZLIB,OFFICIAL_MANIFEST,OFFICIAL_SHA256,metadata)
     frame,split_manifest=freeze_or_load_split(metadata,SPLIT_DIR,expected_sha256=OFFICIAL_SHA256)
     # Pin data first; any recipe ablation gets its own saved per-run protocol/hash.
     PROTOCOL["amp"]=bool(USE_AMP)
@@ -328,7 +432,15 @@ display(workflow)
 
 def build(filename, member, model, *, template=False):
     manifest = json.loads((BUNDLE / "split_manifest.json").read_text(encoding="utf-8"))
-    mapping = base64.b64encode(zlib.compress((BUNDLE / "train_folds.csv").read_bytes(), 9)).decode()
+    if hashlib.sha256((BUNDLE/"train_folds.csv").read_bytes()).hexdigest()!=manifest["fold_sha256"]:
+        raise ValueError("Frozen CSV differs from the official checksum")
+    with (BUNDLE/"train_folds.csv").open(encoding="utf-8",newline="") as stream:
+        records=list(csv.DictReader(stream))
+    labels=[int(row["label_id"]) for row in records]
+    if labels!=sorted(set(labels)) or len(labels)!=manifest["rows"]:
+        raise ValueError("Compact encoding requires all unique official IDs in ascending order")
+    folds=bytes(int(row["fold"]) for row in records)
+    mapping = base64.b64encode(zlib.compress(folds, 9)).decode()
     runtime = "\n\n".join(inline(name) for name in MODULES)
     cells = [cell("markdown", f'''
     # HMS v7 — {member} — {model}: validation → full data → submission
@@ -430,6 +542,7 @@ def build(filename, member, model, *, template=False):
         + 'try:\n' + textwrap.indent('if MODE!="check" and PACK_OUTPUT:'
             + FINAL_CELL.split('if MODE!="check" and PACK_OUTPUT:')[1], '    ')
         + '\nexcept BaseException:\n    with notebook_logging(OUT_DIR, "packaging"):\n        raise\n', "final-evaluation")]
+    cells=readable_cells(cells,runtime,model)
     for i, c in enumerate(cells):
         c["id"] = f"v7-{i:03d}"
         if c["cell_type"] == "code": compile("".join(c["source"]), filename, "exec")
@@ -450,14 +563,15 @@ def build(filename, member, model, *, template=False):
         .replace("MODE = 'all'", "MODE = 'submit'").replace("MODE = 'check'", "MODE = 'submit'")
         .replace("PACK_OUTPUT = True", "PACK_OUTPUT = False")
         .replace("USE_PRETRAINED = True", "USE_PRETRAINED = False")).splitlines(True)
-    ready["cells"][4]["source"] = ["# Submit reads saved full-run config; no train metadata or frozen mapping is needed.\n"]
+    ready_assets=next(c for c in ready["cells"] if "official-split" in c["metadata"].get("tags",[]))
+    ready_assets["source"] = ["# Submit reads saved full-run config; no train metadata or frozen mapping is needed.\n"]
     for i, c in enumerate(ready["cells"]):
         c["id"] = f"submit-{i:03d}"
         if c["cell_type"] == "code": compile("".join(c["source"]), filename+"-submit", "exec")
     verify_source_budget(ready,filename+"-submit_ready")
-    cells[4]["source"] += ["\nSUBMISSION_NOTEBOOK_ZLIB = " + repr(compressed_text(json.dumps(ready, ensure_ascii=False)))
-        + "\nSUBMISSION_NOTEBOOK_JSON = zlib.decompress(base64.b64decode(SUBMISSION_NOTEBOOK_ZLIB)).decode('utf-8')\n"]
-    cells[4]["source"] = logged_source("".join(cells[4]["source"]),"assets").splitlines(True)
+    main_assets=next(c for c in cells if "official-split" in c["metadata"].get("tags",[]))
+    main_assets["source"] += ["\n    SUBMISSION_NOTEBOOK_ZLIB = " + repr(compressed_text(json.dumps(ready, ensure_ascii=False)))
+        + "\n    SUBMISSION_NOTEBOOK_JSON = zlib.decompress(base64.b64decode(SUBMISSION_NOTEBOOK_ZLIB)).decode('utf-8')\n"]
     sizes = verify_source_budget(book,filename)
     for c in book["cells"]:
         if c["cell_type"] == "code": compile("".join(c["source"]),filename,"exec")

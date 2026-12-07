@@ -68,7 +68,9 @@ V7 chưa được train model trong lần tạo notebook. Kiểm thử local ch�
 
 ## Bản sửa giới hạn source Kaggle và debug
 
-Notebook cũ khoảng 1,14 MB không commit được trên Kaggle. Bản mới nén runtime một lần và nén notebook submit được nhúng, giữ nguyên 106.800 mapping ID/checksum. Builder từ chối nếu file notebook, JSON escape ASCII, tổng cell source hoặc code source đạt 900.000 byte; kiểm cả submit_ready.ipynb. Không sửa mapping để giảm dung lượng.
+Notebook cũ khoảng 1,14 MB không commit được trên Kaggle; bản nén đầu tiên khoảng 855 KB nhưng ít cell và khó đọc. **Bản 07/12/2026 có 62 cell, khoảng 344 KB**, hiện trực tiếp toàn bộ code xử lý/loss/model/train/evaluation. Chuỗi fold 106.800 phần tử theo label_id tăng dần thay cho việc nhúng lặp ID đã có trong train.csv. Phải kiểm hash toàn bộ metadata trước, phục hồi CSV và khớp chính xác SHA256 cũ mới được dùng; không đổi bệnh nhân hay label nào giữa train/val.
+
+Chỉ bản sidecar nguồn dùng bàn giao và notebook submit dự phòng được nén; notebook chính không thực thi runtime nén. Builder vẫn từ chối nếu file JSON, JSON escape ASCII, tổng cell source hoặc code source đạt 900.000 byte, kiểm cả submit_ready.ipynb. MODE all, development/fresh full fit, loss, optimizer, checkpoint/resume và đánh giá giữ nguyên. Logger có retry ngắn khi Windows tạm khóa file JSON, không đổi quá trình học.
 
 notebook.log/notebook_events.jsonl/notebook_status.json ghi cả lỗi import/runtime, chuẩn bị dữ liệu, workflow và đánh giá; environment.json ghi version package. Từng stage vẫn có run.log/events.jsonl/history.csv/config.json; lỗi sample ghi label_id/eeg_id/spectrogram_id/offset cùng traceback. best.pt/final.pt chỉ có weights, last.pt giữ model/optimizer/scaler/scheduler/RNG để resume; ghi final.pt bằng thao tác thay file nguyên tử. File ZIP cuối chứa log, contract, đánh giá và trọng số.
 
