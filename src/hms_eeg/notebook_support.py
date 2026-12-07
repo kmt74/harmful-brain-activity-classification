@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import platform
 import sys
+import time
 import traceback
 
 
@@ -31,7 +32,16 @@ def _notebook_json(path, value):
     path = Path(path)
     temporary = path.with_name(path.name + ".tmp")
     temporary.write_text(json.dumps(value, ensure_ascii=False, indent=2), encoding="utf-8")
-    temporary.replace(path)
+    # Windows indexers/antivirus can briefly hold an existing JSON file open.
+    # Keep atomic replacement and retry that transient sharing violation.
+    for attempt in range(5):
+        try:
+            temporary.replace(path)
+            break
+        except PermissionError:
+            if attempt==4:
+                raise
+            time.sleep(.05 * 2**attempt)
 
 
 @contextmanager

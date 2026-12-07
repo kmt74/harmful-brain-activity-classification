@@ -2,7 +2,7 @@
 
 **Kế hoạch hiện hành — v7, 06/12/2026:** [development → full-data fit → offline submission](docs/COMPETITION_V7.md).
 
-**Đã sửa lỗi Kaggle giới hạn 1 MB:** dùng notebook mới, khoảng 855 KB; runtime và notebook submit sinh sẵn được nén, mapping/checksum giữ nguyên. Mặc định **USE_PRETRAINED=False cho mọi người** để bảng chính chỉ khác backbone. Có notebook.log, environment.json, traceback và pipeline_contract.json để debug/đối chiếu.
+**Bản dễ đọc 07/12/2026:** mỗi notebook có **62 cell / khoảng 344 KB**, hiện code xử lý dữ liệu, loss, backbone, train và evaluation. Mapping nhúng được lưu gọn rồi khôi phục đúng checksum CSV cũ; cấu hình và luồng v7 giữ nguyên. Mặc định **USE_PRETRAINED=False cho mọi người** để bảng chính chỉ khác backbone. Có notebook.log, environment.json, traceback và pipeline_contract.json để debug/đối chiếu.
 Development dùng 96.067 train / 10.733 validation theo bệnh nhân; sau khi chốt epoch, **train model mới trên đủ 106.800 dòng có nhãn**. Không giữ test nội bộ; Kaggle chấm test ẩn.
 
 | Notebook | Người | Backbone |

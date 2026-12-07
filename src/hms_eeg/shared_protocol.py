@@ -264,6 +264,27 @@ def restore_official_split(directory, compressed_mapping, manifest, expected_sha
     manifest_path.write_text(json.dumps(manifest,indent=2),encoding="utf-8")
 
 
+def restore_official_fold_vector(directory, compressed_folds, manifest, expected_sha256, metadata):
+    """Restore exactly the same CSV from folds aligned to sorted official label IDs.
+
+    Labels/IDs are already in train.csv. Verify all metadata first, reconstruct
+    the canonical CSV and pass it through the existing checksum/restore path.
+    This changes the embedded encoding, never the patient assignment.
+    """
+    if metadata_hash(metadata) != manifest["metadata_sha256"]:
+        raise ValueError("Compact split metadata mismatch")
+    folds = np.frombuffer(zlib.decompress(base64.b64decode(compressed_folds)), dtype=np.uint8)
+    if len(folds) != len(metadata) or (folds >= manifest["protocol"]["folds"]).any():
+        raise ValueError("Invalid compact fold vector length or fold values")
+    mapping = metadata.sort_values("label_id")[["label_id"]].copy()
+    mapping["fold"] = folds
+    payload = mapping.to_csv(index=False, lineterminator="\n").encode("utf-8")
+    if hashlib.sha256(payload).hexdigest() != expected_sha256:
+        raise ValueError("Compact split reconstructed checksum mismatch")
+    restore_official_split(directory, base64.b64encode(zlib.compress(payload)).decode("ascii"),
+                           manifest, expected_sha256)
+
+
 def _join_split(frame, mapping):
     if set(mapping.columns) != {"label_id", "fold"} or mapping.label_id.duplicated().any():
         raise ValueError("Invalid mapping schema or duplicate ID")

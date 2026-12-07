@@ -11,6 +11,7 @@ import pytest
 import torch
 
 from hms_eeg.notebook_support import notebook_logging
+from hms_eeg.notebook_support import _notebook_json
 from hms_eeg import shared_protocol as shared
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -25,7 +26,10 @@ def test_every_deliverable_and_generated_submit_fit_upload_budget_and_share_pipe
         size=builder["verify_source_budget"](book,name)
         assert max(size.values())<900000
         by_tag={tag:c for c in book["cells"] for tag in c["metadata"].get("tags",[])}
-        actual="".join(by_tag["runtime"]["source"])
+        assert len(book["cells"])>=50
+        actual="\n\n".join("".join(c["source"]) for c in book["cells"] if "runtime" in c["metadata"].get("tags",[]))
+        assert "def hybrid_loss_components" in actual and "def _train_common_impl" in actual
+        assert "exec(compile(RUNTIME_SOURCE" not in actual
         runtime=actual if runtime is None else runtime
         assert actual==runtime
         config_ast=ast.parse("".join(by_tag["configuration"]["source"]))
@@ -86,3 +90,15 @@ def test_atomic_checkpoint_keeps_previous_file_when_serialization_fails(tmp_path
     with pytest.raises(OSError,match="disk write"):
         shared.atomic_torch_save({},target)
     assert target.read_bytes()==original
+
+
+def test_atomic_log_retries_transient_windows_sharing_violation(tmp_path,monkeypatch):
+    original=Path.replace
+    calls=[]
+    def once_locked(source,target):
+        calls.append(target)
+        if len(calls)==1:raise PermissionError("temporary sharing violation")
+        return original(source,target)
+    monkeypatch.setattr(Path,"replace",once_locked)
+    _notebook_json(tmp_path/"status.json",{"status":"completed"})
+    assert len(calls)==2 and json.loads((tmp_path/"status.json").read_text())["status"]=="completed"

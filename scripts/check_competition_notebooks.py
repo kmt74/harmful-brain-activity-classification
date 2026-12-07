@@ -63,9 +63,11 @@ def main():
         ready_size=verify_source_budget(ready,path.name+"-ready")
         config.source += (f"\nMODE='check'\nDATA_ROOT=Path({str(args.data_root.resolve())!r})"
                           f"\nOUT_DIR=Path({str(out/'outputs')!r})\nSPLIT_DIR=OUT_DIR/'development_split'\nNUM_WORKERS=0\n")
-        runtime = next(c for c in book.cells if "runtime" in c.metadata.get("tags", []))
-        common_runtime=runtime.source if common_runtime is None else common_runtime
-        assert runtime.source==common_runtime,"Common runtime differs across notebooks"
+        runtimes=[c for c in book.cells if "runtime" in c.metadata.get("tags", [])]
+        runtime=runtimes[0]
+        runtime_source="\n\n".join(c.source for c in runtimes)
+        common_runtime=runtime_source if common_runtime is None else common_runtime
+        assert runtime_source==common_runtime,"Common runtime differs across notebooks"
         runtime.source += '''
 torch.set_num_threads(2)
 def forbidden_model_or_optimizer(*args, **kwargs):
