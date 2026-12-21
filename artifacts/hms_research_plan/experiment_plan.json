@@ -1,0 +1,801 @@
+{
+  "as_of": "2026-12-21",
+  "timezone": "Asia/Bangkok",
+  "purpose": "research survey and staged experiment plan; no new model implementation or training performed",
+  "active_notebook_protocol_unchanged": true,
+  "development": {
+    "train_rows": 96067,
+    "validation_rows": 10733,
+    "train_patients": 1755,
+    "validation_patients": 195,
+    "mapping_sha256": "097411c9163abb124ac8257d9955e3c895ba97d469c08ade2f1d84f6f082eb0c",
+    "usage": "screening and recipe development, not untouched final test"
+  },
+  "label_order": [
+    "seizure_vote",
+    "lpd_vote",
+    "gpd_vote",
+    "lrda_vote",
+    "grda_vote",
+    "other_vote"
+  ],
+  "confirmation_proposal": {
+    "outer_folds": 5,
+    "group": "patient_id",
+    "inner_patient_validation_for": [
+      "early_stopping",
+      "hyperparameter_selection",
+      "calibration",
+      "learned_blending"
+    ],
+    "stage1_final_outer_fits": {
+      "shortlisted_systems": 3,
+      "seeds": 1,
+      "fits_excluding_inner_search": 15
+    },
+    "additional_final_outer_fits": {
+      "shortlisted_systems": 2,
+      "extra_seeds": 2,
+      "fits_excluding_inner_search": 20
+    },
+    "selection_scope_note": "Nested family selection required to estimate complete model-selection procedure; CV after screening same cohort is not a new independent cohort",
+    "status": "design_only_new_runner_and_manifest_required"
+  },
+  "final_evaluation": {
+    "primary": "pooled row mean KL against soft six-class votes from outer-held-out predictions",
+    "secondary": [
+      "patient-mean KL",
+      "macro F1 and per-class recall against expert_consensus",
+      "hard-target OvR AUROC/AUPRC",
+      "soft-target Brier and reliability",
+      "paired patient-cluster bootstrap intervals",
+      "fold/seed variation",
+      "latency VRAM parameters"
+    ],
+    "external": "Kaggle returned hidden-test KL only if late submission available; report actual returned score type/version, never promise private-score access",
+    "full_fit_scope": "106800 labeled rows for locked full-refit recipe; no independent score on former validation",
+    "forbid": [
+      "random row split",
+      "drop Other for main benchmark",
+      "drop low-vote validation to improve main score",
+      "outer-test early stopping",
+      "full-data teacher for clean outer CV",
+      "test score driven class-prior/blend tuning"
+    ]
+  },
+  "sources_document": "reports/hms_research_survey_20261221/SOURCES.md",
+  "experiments": [
+    {
+      "id": "B01",
+      "phase": 4,
+      "family": "controlled_backbone",
+      "title": "small_cnn",
+      "priority": "P0",
+      "parent": null,
+      "source_ids": [],
+      "status": "planned_not_run_in_this_survey",
+      "result": null,
+      "screening_split": "v7_patient_90_10",
+      "selection_metric": "mean_kl_all_six_classes_all_validation_rows",
+      "requires_implementation": false,
+      "settings": {
+        "member": "Tiến",
+        "input": "kaggle_full_plus_center_8ch",
+        "loss": "v7_hybrid",
+        "pretrained": false,
+        "seed": 42,
+        "epochs_max": 15,
+        "patience": 4
+      }
+    },
+    {
+      "id": "B02",
+      "phase": 4,
+      "family": "controlled_backbone",
+      "title": "resnet18",
+      "priority": "P0",
+      "parent": null,
+      "source_ids": [],
+      "status": "planned_not_run_in_this_survey",
+      "result": null,
+      "screening_split": "v7_patient_90_10",
+      "selection_metric": "mean_kl_all_six_classes_all_validation_rows",
+      "requires_implementation": false,
+      "settings": {
+        "member": "Nhương",
+        "input": "kaggle_full_plus_center_8ch",
+        "loss": "v7_hybrid",
+        "pretrained": false,
+        "seed": 42,
+        "epochs_max": 15,
+        "patience": 4
+      }
+    },
+    {
+      "id": "B03",
+      "phase": 4,
+      "family": "controlled_backbone",
+      "title": "efficientnet_b0",
+      "priority": "P0",
+      "parent": null,
+      "source_ids": [],
+      "status": "planned_not_run_in_this_survey",
+      "result": null,
+      "screening_split": "v7_patient_90_10",
+      "selection_metric": "mean_kl_all_six_classes_all_validation_rows",
+      "requires_implementation": false,
+      "settings": {
+        "member": "Thảo",
+        "input": "kaggle_full_plus_center_8ch",
+        "loss": "v7_hybrid",
+        "pretrained": false,
+        "seed": 42,
+        "epochs_max": 15,
+        "patience": 4
+      }
+    },
+    {
+      "id": "B04",
+      "phase": 4,
+      "family": "controlled_backbone",
+      "title": "tf_efficientnetv2_b3",
+      "priority": "P0",
+      "parent": null,
+      "source_ids": [],
+      "status": "planned_not_run_in_this_survey",
+      "result": null,
+      "screening_split": "v7_patient_90_10",
+      "selection_metric": "mean_kl_all_six_classes_all_validation_rows",
+      "requires_implementation": false,
+      "settings": {
+        "member": "Mạnh",
+        "input": "kaggle_full_plus_center_8ch",
+        "loss": "v7_hybrid",
+        "pretrained": false,
+        "seed": 42,
+        "epochs_max": 15,
+        "patience": 4
+      }
+    },
+    {
+      "id": "B05",
+      "phase": 4,
+      "family": "controlled_backbone",
+      "title": "convnext_tiny",
+      "priority": "P0",
+      "parent": null,
+      "source_ids": [],
+      "status": "planned_not_run_in_this_survey",
+      "result": null,
+      "screening_split": "v7_patient_90_10",
+      "selection_metric": "mean_kl_all_six_classes_all_validation_rows",
+      "requires_implementation": false,
+      "settings": {
+        "member": "Kiên",
+        "input": "kaggle_full_plus_center_8ch",
+        "loss": "v7_hybrid",
+        "pretrained": false,
+        "seed": 42,
+        "epochs_max": 15,
+        "patience": 4
+      }
+    },
+    {
+      "id": "L01",
+      "phase": 2,
+      "family": "loss",
+      "title": "KL only",
+      "priority": "P0",
+      "parent": "B04",
+      "source_ids": [],
+      "status": "planned_not_run_in_this_survey",
+      "result": null,
+      "screening_split": "v7_patient_90_10",
+      "selection_metric": "mean_kl_all_six_classes_all_validation_rows",
+      "requires_implementation": false,
+      "settings": {
+        "loss": "kl"
+      }
+    },
+    {
+      "id": "L02",
+      "phase": 2,
+      "family": "loss",
+      "title": "KL plus gated hard CE only",
+      "priority": "P1",
+      "parent": "B04",
+      "source_ids": [],
+      "status": "planned_not_run_in_this_survey",
+      "result": null,
+      "screening_split": "v7_patient_90_10",
+      "selection_metric": "mean_kl_all_six_classes_all_validation_rows",
+      "requires_implementation": true,
+      "settings": {
+        "loss": "kl+0.10_gated_ce",
+        "focal_weight": 0.0
+      }
+    },
+    {
+      "id": "L03",
+      "phase": 2,
+      "family": "loss",
+      "title": "KL plus gated focal only",
+      "priority": "P1",
+      "parent": "B04",
+      "source_ids": [],
+      "status": "planned_not_run_in_this_survey",
+      "result": null,
+      "screening_split": "v7_patient_90_10",
+      "selection_metric": "mean_kl_all_six_classes_all_validation_rows",
+      "requires_implementation": true,
+      "settings": {
+        "loss": "kl+0.05_gated_focal",
+        "hard_ce_weight": 0.0
+      }
+    },
+    {
+      "id": "L04",
+      "phase": 2,
+      "family": "loss",
+      "title": "Hard consensus CE diagnostic control",
+      "priority": "P2",
+      "parent": "B04",
+      "source_ids": [],
+      "status": "planned_not_run_in_this_survey",
+      "result": null,
+      "screening_split": "v7_patient_90_10",
+      "selection_metric": "mean_kl_all_six_classes_all_validation_rows",
+      "requires_implementation": true,
+      "settings": {
+        "loss": "hard_ce",
+        "evaluate_soft_kl": true
+      }
+    },
+    {
+      "id": "R01",
+      "phase": 3,
+      "family": "representation",
+      "title": "Remove center view",
+      "priority": "P1",
+      "parent": "B04",
+      "source_ids": [],
+      "status": "planned_not_run_in_this_survey",
+      "result": null,
+      "screening_split": "v7_patient_90_10",
+      "selection_metric": "mean_kl_all_six_classes_all_validation_rows",
+      "requires_implementation": false,
+      "settings": {
+        "representation": "full",
+        "input_channels": 4
+      }
+    },
+    {
+      "id": "R02",
+      "phase": 3,
+      "family": "augmentation",
+      "title": "Disable masking",
+      "priority": "P1",
+      "parent": "B04",
+      "source_ids": [],
+      "status": "planned_not_run_in_this_survey",
+      "result": null,
+      "screening_split": "v7_patient_90_10",
+      "selection_metric": "mean_kl_all_six_classes_all_validation_rows",
+      "requires_implementation": false,
+      "settings": {
+        "use_masking": false
+      }
+    },
+    {
+      "id": "R03",
+      "phase": 4,
+      "family": "pretraining",
+      "title": "Same B3 spectrogram with ImageNet weights",
+      "priority": "P1",
+      "parent": "B04",
+      "source_ids": [],
+      "status": "planned_not_run_in_this_survey",
+      "result": null,
+      "screening_split": "v7_patient_90_10",
+      "selection_metric": "mean_kl_all_six_classes_all_validation_rows",
+      "requires_implementation": false,
+      "settings": {
+        "pretrained": true
+      }
+    },
+    {
+      "id": "R04",
+      "phase": 3,
+      "family": "representation",
+      "title": "EEG-derived STFT/Mel with B3",
+      "priority": "P1",
+      "parent": "R03",
+      "source_ids": [
+        "S04"
+      ],
+      "status": "planned_not_run_in_this_survey",
+      "result": null,
+      "screening_split": "v7_patient_90_10",
+      "selection_metric": "mean_kl_all_six_classes_all_validation_rows",
+      "requires_implementation": true,
+      "settings": {
+        "representation": "raw_eeg_stft",
+        "comparison": "same EEG windows, canvas and backbone as R05"
+      }
+    },
+    {
+      "id": "R05",
+      "phase": 3,
+      "family": "representation",
+      "title": "EEG-derived CWT with same B3",
+      "priority": "P1",
+      "parent": "R04",
+      "source_ids": [
+        "S02"
+      ],
+      "status": "planned_not_run_in_this_survey",
+      "result": null,
+      "screening_split": "v7_patient_90_10",
+      "selection_metric": "mean_kl_all_six_classes_all_validation_rows",
+      "requires_implementation": true,
+      "settings": {
+        "representation": "raw_eeg_cwt",
+        "comparison": "same preprocessing, canvas, initialization and model as R04"
+      }
+    },
+    {
+      "id": "R06",
+      "phase": 4,
+      "family": "vision_architecture",
+      "title": "CWT plus MaxViT-Tiny",
+      "priority": "P1",
+      "parent": "R05",
+      "source_ids": [
+        "S02"
+      ],
+      "status": "planned_not_run_in_this_survey",
+      "result": null,
+      "screening_split": "v7_patient_90_10",
+      "selection_metric": "mean_kl_all_six_classes_all_validation_rows",
+      "requires_implementation": true,
+      "settings": {
+        "model": "maxvit_tiny",
+        "pretrained": true,
+        "claim": "inspired_by_winning_branch_not_exact_team_reproduction"
+      }
+    },
+    {
+      "id": "T01",
+      "phase": 4,
+      "family": "raw_specialist",
+      "title": "Raw ResNet1D or TCN reference",
+      "priority": "P1",
+      "parent": null,
+      "source_ids": [
+        "S05"
+      ],
+      "status": "planned_not_run_in_this_survey",
+      "result": null,
+      "screening_split": "v7_patient_90_10",
+      "selection_metric": "mean_kl_all_six_classes_all_validation_rows",
+      "requires_implementation": true,
+      "settings": {
+        "input": "versioned_bipolar_waveform",
+        "model": "resnet1d_reference",
+        "loss": "kl"
+      }
+    },
+    {
+      "id": "T02",
+      "phase": 4,
+      "family": "raw_specialist",
+      "title": "Downsampling CNN plus Squeezeformer",
+      "priority": "P1",
+      "parent": "T01",
+      "source_ids": [
+        "S04"
+      ],
+      "status": "planned_not_run_in_this_survey",
+      "result": null,
+      "screening_split": "v7_patient_90_10",
+      "selection_metric": "mean_kl_all_six_classes_all_validation_rows",
+      "requires_implementation": true,
+      "settings": {
+        "model": "cnn_squeezeformer",
+        "input": "same raw recipe as T01",
+        "loss": "kl"
+      }
+    },
+    {
+      "id": "T03",
+      "phase": 4,
+      "family": "eeg_to_image",
+      "title": "VIPEEGNet-inspired B3",
+      "priority": "P1",
+      "parent": null,
+      "source_ids": [
+        "S08"
+      ],
+      "status": "planned_not_run_in_this_survey",
+      "result": null,
+      "screening_split": "v7_patient_90_10",
+      "selection_metric": "mean_kl_all_six_classes_all_validation_rows",
+      "requires_implementation": true,
+      "settings": {
+        "input": "learned_eeg_to_image",
+        "model": "efficientnetv2_b3",
+        "pretrained": true,
+        "loss": "kl",
+        "claim": "adapted_method_until_full_reproduction_verified"
+      }
+    },
+    {
+      "id": "T04",
+      "phase": 4,
+      "family": "raw_specialist",
+      "title": "Channel mixer or WaveNet diversity candidate",
+      "priority": "P2",
+      "parent": "T01",
+      "source_ids": [
+        "S05",
+        "S07"
+      ],
+      "status": "planned_not_run_in_this_survey",
+      "result": null,
+      "screening_split": "v7_patient_90_10",
+      "selection_metric": "mean_kl_all_six_classes_all_validation_rows",
+      "requires_implementation": true,
+      "settings": {
+        "model": "channel_mixer_or_wavenet_select_one_before_run",
+        "loss": "kl"
+      }
+    },
+    {
+      "id": "F01",
+      "phase": 4,
+      "family": "foundation",
+      "title": "CBraMod frozen encoder plus six-logit head",
+      "priority": "P2",
+      "parent": null,
+      "source_ids": [
+        "S09"
+      ],
+      "status": "planned_not_run_in_this_survey",
+      "result": null,
+      "screening_split": "v7_patient_90_10",
+      "selection_metric": "mean_kl_all_six_classes_all_validation_rows",
+      "requires_implementation": true,
+      "settings": {
+        "mode": "linear_probe",
+        "loss": "kl",
+        "pretraining_overlap_audit_required": true
+      }
+    },
+    {
+      "id": "F02",
+      "phase": 4,
+      "family": "foundation",
+      "title": "CBraMod fine-tuning",
+      "priority": "P2",
+      "parent": "F01",
+      "source_ids": [
+        "S09"
+      ],
+      "status": "planned_not_run_in_this_survey",
+      "result": null,
+      "screening_split": "v7_patient_90_10",
+      "selection_metric": "mean_kl_all_six_classes_all_validation_rows",
+      "requires_implementation": true,
+      "settings": {
+        "mode": "fine_tune",
+        "loss": "kl",
+        "tune_in_inner_training_only": true
+      }
+    },
+    {
+      "id": "F03",
+      "phase": 4,
+      "family": "foundation",
+      "title": "REVE-Base frozen probe",
+      "priority": "P2",
+      "parent": null,
+      "source_ids": [
+        "S10"
+      ],
+      "status": "planned_not_run_in_this_survey",
+      "result": null,
+      "screening_split": "v7_patient_90_10",
+      "selection_metric": "mean_kl_all_six_classes_all_validation_rows",
+      "requires_implementation": true,
+      "settings": {
+        "mode": "linear_probe",
+        "loss": "kl",
+        "pretraining_overlap_audit_required": true,
+        "electrode_positions_required": true
+      }
+    },
+    {
+      "id": "F04",
+      "phase": 4,
+      "family": "foundation",
+      "title": "REVE-Base fine-tuning",
+      "priority": "P2",
+      "parent": "F03",
+      "source_ids": [
+        "S10"
+      ],
+      "status": "planned_not_run_in_this_survey",
+      "result": null,
+      "screening_split": "v7_patient_90_10",
+      "selection_metric": "mean_kl_all_six_classes_all_validation_rows",
+      "requires_implementation": true,
+      "settings": {
+        "mode": "fine_tune",
+        "loss": "kl",
+        "offline_weights_required": true
+      }
+    },
+    {
+      "id": "F05",
+      "phase": 4,
+      "family": "foundation",
+      "title": "LaBraM optional transfer control",
+      "priority": "P3",
+      "parent": null,
+      "source_ids": [
+        "S11"
+      ],
+      "status": "planned_not_run_in_this_survey",
+      "result": null,
+      "screening_split": "v7_patient_90_10",
+      "selection_metric": "mean_kl_all_six_classes_all_validation_rows",
+      "requires_implementation": true,
+      "settings": {
+        "mode": "fine_tune",
+        "loss": "kl"
+      }
+    },
+    {
+      "id": "F06",
+      "phase": 4,
+      "family": "foundation",
+      "title": "EEGPT BINE022 optional transfer control",
+      "priority": "P3",
+      "parent": null,
+      "source_ids": [
+        "S12"
+      ],
+      "status": "planned_not_run_in_this_survey",
+      "result": null,
+      "screening_split": "v7_patient_90_10",
+      "selection_metric": "mean_kl_all_six_classes_all_validation_rows",
+      "requires_implementation": true,
+      "settings": {
+        "mode": "linear_probe_then_fine_tune",
+        "loss": "kl",
+        "identity": "not the other autoregressive EEGPT paper"
+      }
+    },
+    {
+      "id": "M01",
+      "phase": 5,
+      "family": "fusion",
+      "title": "Concat raw and spectrogram embeddings plus MLP",
+      "priority": "P1",
+      "parent": null,
+      "source_ids": [
+        "S07"
+      ],
+      "status": "planned_not_run_in_this_survey",
+      "result": null,
+      "screening_split": "v7_patient_90_10",
+      "selection_metric": "mean_kl_all_six_classes_all_validation_rows",
+      "requires_implementation": true,
+      "settings": {
+        "requires_results": [
+          "T01",
+          "R04"
+        ],
+        "loss": "kl",
+        "keep_single_branch_controls": true
+      }
+    },
+    {
+      "id": "M02",
+      "phase": 5,
+      "family": "fusion",
+      "title": "Cross attention or gating vs same concat reference",
+      "priority": "P2",
+      "parent": "M01",
+      "source_ids": [],
+      "status": "planned_not_run_in_this_survey",
+      "result": null,
+      "screening_split": "v7_patient_90_10",
+      "selection_metric": "mean_kl_all_six_classes_all_validation_rows",
+      "requires_implementation": true,
+      "settings": {
+        "loss": "kl",
+        "change_only_fusion_module": true
+      }
+    },
+    {
+      "id": "M03",
+      "phase": 5,
+      "family": "contrastive",
+      "title": "Add cross-modal contrastive alignment",
+      "priority": "P2",
+      "parent": "M02",
+      "source_ids": [
+        "S13"
+      ],
+      "status": "planned_not_run_in_this_survey",
+      "result": null,
+      "screening_split": "v7_patient_90_10",
+      "selection_metric": "mean_kl_all_six_classes_all_validation_rows",
+      "requires_implementation": true,
+      "settings": {
+        "loss": "kl+lambda_infonce",
+        "coefficient": "preregister_before_confirmation",
+        "avoid_false_negatives": "same patient/overlap/near-identical soft labels"
+      }
+    },
+    {
+      "id": "M04",
+      "phase": 5,
+      "family": "state_space",
+      "title": "Attention-Mamba vs matched two-branch fusion",
+      "priority": "P3",
+      "parent": "M03",
+      "source_ids": [
+        "S13"
+      ],
+      "status": "planned_not_run_in_this_survey",
+      "result": null,
+      "screening_split": "v7_patient_90_10",
+      "selection_metric": "mean_kl_all_six_classes_all_validation_rows",
+      "requires_implementation": true,
+      "settings": {
+        "tokens": "genuine temporal_or_patch_sequence",
+        "loss": "matched M03",
+        "implementation_pilot_required": true
+      }
+    },
+    {
+      "id": "Q01",
+      "phase": 5,
+      "family": "label_quality",
+      "title": "All-data training then high-vote fine-tuning",
+      "priority": "P2",
+      "parent": "R03",
+      "source_ids": [
+        "S02",
+        "S05"
+      ],
+      "status": "planned_not_run_in_this_survey",
+      "result": null,
+      "screening_split": "v7_patient_90_10",
+      "selection_metric": "mean_kl_all_six_classes_all_validation_rows",
+      "requires_implementation": true,
+      "settings": {
+        "scope": "all training rows stage1; votes>=10 training-only stage2",
+        "evaluation_scope": "all validation rows; high-vote subgroup separate",
+        "different_from_v7_every_full_epoch_all_rows": true
+      }
+    },
+    {
+      "id": "Q02",
+      "phase": 5,
+      "family": "sampling",
+      "title": "EEG/window-balanced sampler diagnostic",
+      "priority": "P2",
+      "parent": "T01",
+      "source_ids": [
+        "S04",
+        "S07"
+      ],
+      "status": "planned_not_run_in_this_survey",
+      "result": null,
+      "screening_split": "v7_patient_90_10",
+      "selection_metric": "mean_kl_all_six_classes_all_validation_rows",
+      "requires_implementation": true,
+      "settings": {
+        "scope": "training only; epoch coverage differs",
+        "evaluation_scope": "all validation rows"
+      }
+    },
+    {
+      "id": "A01",
+      "phase": 5,
+      "family": "augmentation",
+      "title": "Soft-label Mixup on one locked raw/spec reference",
+      "priority": "P2",
+      "parent": "T01",
+      "source_ids": [
+        "S05"
+      ],
+      "status": "planned_not_run_in_this_survey",
+      "result": null,
+      "screening_split": "v7_patient_90_10",
+      "selection_metric": "mean_kl_all_six_classes_all_validation_rows",
+      "requires_implementation": true,
+      "settings": {
+        "target": "lambda*q_a+(1-lambda)*q_b",
+        "change_only_augmentation": true
+      }
+    },
+    {
+      "id": "A02",
+      "phase": 5,
+      "family": "optimizer_state",
+      "title": "EMA vs same training reference",
+      "priority": "P2",
+      "parent": "R03",
+      "source_ids": [],
+      "status": "planned_not_run_in_this_survey",
+      "result": null,
+      "screening_split": "v7_patient_90_10",
+      "selection_metric": "mean_kl_all_six_classes_all_validation_rows",
+      "requires_implementation": true,
+      "settings": {
+        "scope": "training weights only; select by inner validation KL"
+      }
+    },
+    {
+      "id": "E01",
+      "phase": 7,
+      "family": "ensemble",
+      "title": "Predeclared equal-weight probability mean",
+      "priority": "P1",
+      "parent": null,
+      "source_ids": [],
+      "status": "planned_not_run_in_this_survey",
+      "result": null,
+      "screening_split": "v7_patient_90_10",
+      "selection_metric": "mean_kl_all_six_classes_all_validation_rows",
+      "requires_implementation": true,
+      "settings": {
+        "requires_results": "locked shortlisted models",
+        "neural_training_required": false,
+        "fit_blend_weights": false
+      }
+    },
+    {
+      "id": "E02",
+      "phase": 7,
+      "family": "calibration",
+      "title": "Nested blending and temperature scaling",
+      "priority": "P2",
+      "parent": "E01",
+      "source_ids": [],
+      "status": "planned_not_run_in_this_survey",
+      "result": null,
+      "screening_split": "v7_patient_90_10",
+      "selection_metric": "mean_kl_all_six_classes_all_validation_rows",
+      "requires_implementation": true,
+      "settings": {
+        "fit_scope": "outer training inner-OOF/calibration only",
+        "evaluate_scope": "outer held-out patients",
+        "forbid": "optimize weights on pooled OOF then report same pooled OOF as untouched"
+      }
+    },
+    {
+      "id": "D01",
+      "phase": 5,
+      "family": "distillation",
+      "title": "Distill locked ensemble into compact student",
+      "priority": "P3",
+      "parent": "E01",
+      "source_ids": [],
+      "status": "planned_not_run_in_this_survey",
+      "result": null,
+      "screening_split": "v7_patient_90_10",
+      "selection_metric": "mean_kl_all_six_classes_all_validation_rows",
+      "requires_implementation": true,
+      "settings": {
+        "teacher_scope": "only outer-train for each outer fold",
+        "evaluation_scope": "same untouched outer test",
+        "forbid_full_data_teacher_during_cv": true
+      }
+    }
+  ]
+}

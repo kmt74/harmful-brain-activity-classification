@@ -1,5 +1,7 @@
 # Tham khảo giải pháp HMS cho v7 — 06/12/2026
 
+> Khảo sát đầy đủ hơn ngày 21/12/2026: [phase dữ liệu/loss/biểu diễn/model/ensemble và đánh giá cuối](HMS_RESEARCH_ROADMAP.md). Bản mới xác minh thêm nội dung nguyên tác Sony từ search index, nguồn VIPEEGNet, foundation models và giới hạn benchmark các bài 2026. Tài liệu dưới đây là bối cảnh khi xây v7, không phải kết quả thí nghiệm nhóm.
+
 Không có một con số “SOTA” so sánh trực tiếp được giữa leaderboard Kaggle, patient split tự tạo, tập lọc high-quality hoặc bài báo bỏ lớp. Bản này chọn kỹ thuật có thể kiểm chứng và vừa luồng năm backbone 2D; không tuyên bố đạt điểm của tác giả.
 
 | Nguồn chính | Nội dung quan sát được | Quyết định v7 |

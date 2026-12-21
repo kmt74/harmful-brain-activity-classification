@@ -1,0 +1,32 @@
+{
+  "date": "2026-12-21",
+  "type": "research_and_planning_only",
+  "planned_entries": 36,
+  "primary_source_entries": 18,
+  "json_unique_ids_and_dag": "PASS",
+  "source_ids_resolve": "PASS",
+  "relative_document_links": "PASS",
+  "v7_mapping_and_counts_match": "PASS",
+  "runtime_notebooks_changed": false,
+  "model_trained": false,
+  "new_method_implemented": false,
+  "note": "No ML test suite run because only prose and a non-executable research manifest changed; checks validate plan consistency, not model quality.",
+  "files": {
+    "docs/HMS_RESEARCH_ROADMAP.md": {
+      "bytes": 27875,
+      "sha256": "c682e5b7db5a462915772d13bd328cde64b6994d7562d4afecb7ce48e5826cfa"
+    },
+    "reports/hms_research_survey_20261221/SOURCES.md": {
+      "bytes": 7380,
+      "sha256": "5e22410e0790afe61ddb4a8351ccac1cf215be0c0678c70c60d6b0ceda8768c1"
+    },
+    "reports/hms_research_survey_20261221/SLIDE_OUTLINE.md": {
+      "bytes": 3949,
+      "sha256": "d8e5e931103c312167a2ddbc9d369f06435aece5298fa26ff9a109eeb10b98c2"
+    },
+    "artifacts/hms_research_plan/experiment_plan.json": {
+      "bytes": 24567,
+      "sha256": "3040b32b6f45ebb4b9e4a7467de877115428dbeec821566f3a830cb02299c0b1"
+    }
+  }
+}
