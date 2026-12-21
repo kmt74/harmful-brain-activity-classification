@@ -1,0 +1,21 @@
+{
+  "status": "PASS",
+  "tests_passed": 61,
+  "neural_training_test_excluded": 1,
+  "notebooks_data_only_passed": 8,
+  "notebook_cells": 67,
+  "max_notebook_bytes": 623997,
+  "runtime_sha256": "9e5ae71228878dc6acae20b2b30c6e0af9642bc64fe5df9b3e5095ee8475277f",
+  "same_runtime_in_all_phase2_notebooks": true,
+  "all_phase1_notebooks_unchanged": true,
+  "real_metadata_rows": 106800,
+  "patients": 1950,
+  "raw_quality_windows_sampled": 200,
+  "full_raw_quality_audit": false,
+  "no_neural_model_constructed_in_real_data_checks": true,
+  "no_neural_model_trained_locally": true,
+  "actual_GPU_forward_backbone_download_Kaggle_training_verified": false,
+  "scope": "Software/data checks, tensor-only forward geometry with software adapters, CV orchestration sentinels and fixed-logit inference; not a trained model result",
+  "final_generated_source_budget_compile_test": "PASS",
+  "data_only_notebook_checks": "PASS for all 8 released notebooks"
+}

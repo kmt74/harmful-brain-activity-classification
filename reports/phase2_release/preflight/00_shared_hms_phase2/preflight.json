@@ -1,0 +1,152 @@
+{
+  "checks": [
+    {
+      "label_id": 338,
+      "eeg_id": 1735972851,
+      "split": "train",
+      "shape": [
+        8,
+        100,
+        300
+      ],
+      "finite": true,
+      "seconds": 0.05936059996020049
+    },
+    {
+      "label_id": 29652,
+      "eeg_id": 1500914541,
+      "split": "train",
+      "shape": [
+        8,
+        100,
+        300
+      ],
+      "finite": true,
+      "seconds": 0.02367760002380237
+    },
+    {
+      "label_id": 218991,
+      "eeg_id": 3664278947,
+      "split": "train",
+      "shape": [
+        8,
+        100,
+        300
+      ],
+      "finite": true,
+      "seconds": 0.023265899973921478
+    },
+    {
+      "label_id": 244789,
+      "eeg_id": 3594824021,
+      "split": "val",
+      "shape": [
+        8,
+        100,
+        300
+      ],
+      "finite": true,
+      "seconds": 0.020685299998149276
+    },
+    {
+      "label_id": 358658,
+      "eeg_id": 2817399115,
+      "split": "train",
+      "shape": [
+        8,
+        100,
+        300
+      ],
+      "finite": true,
+      "seconds": 0.02281689998926595
+    },
+    {
+      "label_id": 374572,
+      "eeg_id": 1902910225,
+      "split": "val",
+      "shape": [
+        8,
+        100,
+        300
+      ],
+      "finite": true,
+      "seconds": 0.027217500028200448
+    },
+    {
+      "label_id": 409302,
+      "eeg_id": 2274605310,
+      "split": "train",
+      "shape": [
+        8,
+        100,
+        300
+      ],
+      "finite": true,
+      "seconds": 0.02330850000726059
+    },
+    {
+      "label_id": 818471,
+      "eeg_id": 586497589,
+      "split": "train",
+      "shape": [
+        8,
+        100,
+        300
+      ],
+      "finite": true,
+      "seconds": 0.020813200040720403
+    },
+    {
+      "label_id": 3050909,
+      "eeg_id": 694389354,
+      "split": "val",
+      "shape": [
+        8,
+        100,
+        300
+      ],
+      "finite": true,
+      "seconds": 0.020840499957557768
+    },
+    {
+      "label_id": 4206648,
+      "eeg_id": 3307432033,
+      "split": "val",
+      "shape": [
+        8,
+        100,
+        300
+      ],
+      "finite": true,
+      "seconds": 0.01997339999070391
+    },
+    {
+      "label_id": 4801035,
+      "eeg_id": 3484025917,
+      "split": "val",
+      "shape": [
+        8,
+        100,
+        300
+      ],
+      "finite": true,
+      "seconds": 0.020738699997309595
+    },
+    {
+      "label_id": 6916020,
+      "eeg_id": 10466156,
+      "split": "val",
+      "shape": [
+        8,
+        100,
+        300
+      ],
+      "finite": true,
+      "seconds": 0.02157350000925362
+    }
+  ],
+  "model_constructed": false,
+  "neural_training_run": false,
+  "all_input_file_ids_checked": 11138,
+  "quality_audit_scope": "sampled_windows_not_full_dataset"
+}

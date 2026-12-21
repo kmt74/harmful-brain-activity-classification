@@ -1,0 +1,212 @@
+{
+  "checks": [
+    {
+      "label_id": 338,
+      "eeg_id": 1735972851,
+      "split": "train",
+      "shape": [
+        16,
+        10000
+      ],
+      "finite": true,
+      "seconds": 0.04678599996259436,
+      "start_sample": 18800,
+      "end_sample": 28800,
+      "missing_channels": [],
+      "invalid_electrode_fraction": 0.0,
+      "flat_bipolar_channels": 0,
+      "feature_cache_hit": false
+    },
+    {
+      "label_id": 29652,
+      "eeg_id": 1500914541,
+      "split": "train",
+      "shape": [
+        16,
+        10000
+      ],
+      "finite": true,
+      "seconds": 0.03673629998229444,
+      "start_sample": 14800,
+      "end_sample": 24800,
+      "missing_channels": [],
+      "invalid_electrode_fraction": 0.0,
+      "flat_bipolar_channels": 0,
+      "feature_cache_hit": false
+    },
+    {
+      "label_id": 218991,
+      "eeg_id": 3664278947,
+      "split": "train",
+      "shape": [
+        16,
+        10000
+      ],
+      "finite": true,
+      "seconds": 0.034806700015906245,
+      "start_sample": 6400,
+      "end_sample": 16400,
+      "missing_channels": [],
+      "invalid_electrode_fraction": 0.00019999999999997797,
+      "flat_bipolar_channels": 0,
+      "feature_cache_hit": false
+    },
+    {
+      "label_id": 244789,
+      "eeg_id": 3594824021,
+      "split": "val",
+      "shape": [
+        16,
+        10000
+      ],
+      "finite": true,
+      "seconds": 0.036084999970626086,
+      "start_sample": 16000,
+      "end_sample": 26000,
+      "missing_channels": [],
+      "invalid_electrode_fraction": 0.0,
+      "flat_bipolar_channels": 0,
+      "feature_cache_hit": false
+    },
+    {
+      "label_id": 358658,
+      "eeg_id": 2817399115,
+      "split": "train",
+      "shape": [
+        16,
+        10000
+      ],
+      "finite": true,
+      "seconds": 0.03169050003634766,
+      "start_sample": 2400,
+      "end_sample": 12400,
+      "missing_channels": [],
+      "invalid_electrode_fraction": 0.0,
+      "flat_bipolar_channels": 0,
+      "feature_cache_hit": false
+    },
+    {
+      "label_id": 374572,
+      "eeg_id": 1902910225,
+      "split": "val",
+      "shape": [
+        16,
+        10000
+      ],
+      "finite": true,
+      "seconds": 0.04624199995305389,
+      "start_sample": 21600,
+      "end_sample": 31600,
+      "missing_channels": [],
+      "invalid_electrode_fraction": 0.0,
+      "flat_bipolar_channels": 0,
+      "feature_cache_hit": false
+    },
+    {
+      "label_id": 409302,
+      "eeg_id": 2274605310,
+      "split": "train",
+      "shape": [
+        16,
+        10000
+      ],
+      "finite": true,
+      "seconds": 0.036557800020091236,
+      "start_sample": 74800,
+      "end_sample": 84800,
+      "missing_channels": [],
+      "invalid_electrode_fraction": 0.0,
+      "flat_bipolar_channels": 0,
+      "feature_cache_hit": false
+    },
+    {
+      "label_id": 818471,
+      "eeg_id": 586497589,
+      "split": "train",
+      "shape": [
+        16,
+        10000
+      ],
+      "finite": true,
+      "seconds": 0.030345199978910387,
+      "start_sample": 1200,
+      "end_sample": 11200,
+      "missing_channels": [],
+      "invalid_electrode_fraction": 0.0,
+      "flat_bipolar_channels": 0,
+      "feature_cache_hit": false
+    },
+    {
+      "label_id": 3050909,
+      "eeg_id": 694389354,
+      "split": "val",
+      "shape": [
+        16,
+        10000
+      ],
+      "finite": true,
+      "seconds": 0.06428760004928336,
+      "start_sample": 66400,
+      "end_sample": 76400,
+      "missing_channels": [],
+      "invalid_electrode_fraction": 0.0,
+      "flat_bipolar_channels": 0,
+      "feature_cache_hit": false
+    },
+    {
+      "label_id": 4206648,
+      "eeg_id": 3307432033,
+      "split": "val",
+      "shape": [
+        16,
+        10000
+      ],
+      "finite": true,
+      "seconds": 0.03516260004835203,
+      "start_sample": 0,
+      "end_sample": 10000,
+      "missing_channels": [],
+      "invalid_electrode_fraction": 0.0,
+      "flat_bipolar_channels": 0,
+      "feature_cache_hit": false
+    },
+    {
+      "label_id": 4801035,
+      "eeg_id": 3484025917,
+      "split": "val",
+      "shape": [
+        16,
+        10000
+      ],
+      "finite": true,
+      "seconds": 0.029993000032845885,
+      "start_sample": 3200,
+      "end_sample": 13200,
+      "missing_channels": [],
+      "invalid_electrode_fraction": 0.0,
+      "flat_bipolar_channels": 0,
+      "feature_cache_hit": false
+    },
+    {
+      "label_id": 6916020,
+      "eeg_id": 10466156,
+      "split": "val",
+      "shape": [
+        16,
+        10000
+      ],
+      "finite": true,
+      "seconds": 0.035250799963250756,
+      "start_sample": 28400,
+      "end_sample": 38400,
+      "missing_channels": [],
+      "invalid_electrode_fraction": 0.0,
+      "flat_bipolar_channels": 0,
+      "feature_cache_hit": false
+    }
+  ],
+  "model_constructed": false,
+  "neural_training_run": false,
+  "all_input_file_ids_checked": 17089,
+  "quality_audit_scope": "sampled_windows_not_full_dataset"
+}

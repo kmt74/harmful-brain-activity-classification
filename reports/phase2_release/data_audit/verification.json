@@ -1,0 +1,23 @@
+{
+  "status": "PASS",
+  "metadata_rows": 106800,
+  "patients": 1950,
+  "metadata_sha256": "27760de7da7a84faf3fd7e858ca8beb318952e4e9998c464ad8073a2fdc2d566",
+  "development_split_sha256": "097411c9163abb124ac8257d9955e3c895ba97d469c08ade2f1d84f6f082eb0c",
+  "nested_cv": {
+    "metadata_sha256": "27760de7da7a84faf3fd7e858ca8beb318952e4e9998c464ad8073a2fdc2d566",
+    "patient_mapping_sha256": "ed1c545830e4f074becc1f58ce5bbe3079fe44743f2b68e4de57ed44ffa45751",
+    "row_mapping_sha256": "266e6f833b3651b4e71d96461ece3c2c4780a4358fd4b3b36e325bbb0f6b2c19",
+    "patients": 1950,
+    "rows": 106800,
+    "seed": 42,
+    "outer_folds": 5,
+    "inner_folds_per_outer": 10,
+    "sklearn_version": "1.5.2",
+    "selection": "metadata only; no model scores; no reroll"
+  },
+  "raw_windows_checked": 200,
+  "full_raw_quality_scan": false,
+  "neural_model_construction_forbidden": true,
+  "neural_training_run": false
+}

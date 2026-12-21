@@ -1,0 +1,122 @@
+[
+  {
+    "notebook": "00_shared_hms_phase2.ipynb",
+    "experiment": "b3_kl_control",
+    "member": "Cả nhóm",
+    "default_mode": "check",
+    "cells": 67,
+    "sizes": {
+      "ipynb_bytes": 623977,
+      "ascii_json_bytes": 626101,
+      "all_cell_source_bytes": 582335,
+      "code_source_bytes": 575853
+    },
+    "sha256": "001545c420f346904c45033c9d857349dec049eb52e170dee8d0ff3e0056f3fc",
+    "runtime_sha256": "9e5ae71228878dc6acae20b2b30c6e0af9642bc64fe5df9b3e5095ee8475277f"
+  },
+  {
+    "notebook": "07_tien_b3_kl_control.ipynb",
+    "experiment": "b3_kl_control",
+    "member": "Tiến",
+    "default_mode": "develop",
+    "cells": 67,
+    "sizes": {
+      "ipynb_bytes": 623967,
+      "ascii_json_bytes": 626083,
+      "all_cell_source_bytes": 582325,
+      "code_source_bytes": 575847
+    },
+    "sha256": "cbe689e3448575f68b89a269f5acd07a79bac541d8ce6f0200b7731eaad47783",
+    "runtime_sha256": "9e5ae71228878dc6acae20b2b30c6e0af9642bc64fe5df9b3e5095ee8475277f"
+  },
+  {
+    "notebook": "08_manh_eeg_to_image_b3.ipynb",
+    "experiment": "eeg_to_image",
+    "member": "Mạnh",
+    "default_mode": "develop",
+    "cells": 67,
+    "sizes": {
+      "ipynb_bytes": 623964,
+      "ascii_json_bytes": 626080,
+      "all_cell_source_bytes": 582323,
+      "code_source_bytes": 575846
+    },
+    "sha256": "f631ae08d8631bcf800c13afe6cb1bfeb55776c11c2da126edc16e035e02f04d",
+    "runtime_sha256": "9e5ae71228878dc6acae20b2b30c6e0af9642bc64fe5df9b3e5095ee8475277f"
+  },
+  {
+    "notebook": "09_thao_cwt_b3.ipynb",
+    "experiment": "cwt",
+    "member": "Thảo",
+    "default_mode": "develop",
+    "cells": 67,
+    "sizes": {
+      "ipynb_bytes": 623921,
+      "ascii_json_bytes": 626037,
+      "all_cell_source_bytes": 582289,
+      "code_source_bytes": 575821
+    },
+    "sha256": "a4b7cf454a747209af4d73c4b884f54771b3561d18ba1e4c098747812a4b5dd7",
+    "runtime_sha256": "9e5ae71228878dc6acae20b2b30c6e0af9642bc64fe5df9b3e5095ee8475277f"
+  },
+  {
+    "notebook": "10_nhuong_cnn_squeezeformer.ipynb",
+    "experiment": "squeezeformer",
+    "member": "Nhương",
+    "default_mode": "develop",
+    "cells": 67,
+    "sizes": {
+      "ipynb_bytes": 623975,
+      "ascii_json_bytes": 626101,
+      "all_cell_source_bytes": 582333,
+      "code_source_bytes": 575853
+    },
+    "sha256": "f022e6386623e3440deb296204d3086af3ca9e0266f1bc8b0ec10a22744ee80b",
+    "runtime_sha256": "9e5ae71228878dc6acae20b2b30c6e0af9642bc64fe5df9b3e5095ee8475277f"
+  },
+  {
+    "notebook": "11_kien_compare_ensemble.ipynb",
+    "experiment": "b3_kl_control",
+    "member": "Kiên",
+    "default_mode": "compare",
+    "cells": 67,
+    "sizes": {
+      "ipynb_bytes": 623965,
+      "ascii_json_bytes": 626083,
+      "all_cell_source_bytes": 582323,
+      "code_source_bytes": 575846
+    },
+    "sha256": "f376e44f750a8464347af1127651a1fa364ece1a6d98ac8490868fde5bb6e577",
+    "runtime_sha256": "9e5ae71228878dc6acae20b2b30c6e0af9642bc64fe5df9b3e5095ee8475277f"
+  },
+  {
+    "notebook": "12_kien_nested_patient_cv.ipynb",
+    "experiment": "squeezeformer",
+    "member": "Kiên + chủ model",
+    "default_mode": "cv",
+    "cells": 67,
+    "sizes": {
+      "ipynb_bytes": 623996,
+      "ascii_json_bytes": 626120,
+      "all_cell_source_bytes": 582354,
+      "code_source_bytes": 575863
+    },
+    "sha256": "8a277c46f3a5dc2ed095ed8425f6f8ec8edab21ee3f89d672544a18d96511f82",
+    "runtime_sha256": "9e5ae71228878dc6acae20b2b30c6e0af9642bc64fe5df9b3e5095ee8475277f"
+  },
+  {
+    "notebook": "13_shared_eda_quality.ipynb",
+    "experiment": "b3_kl_control",
+    "member": "Tiến + cả nhóm",
+    "default_mode": "eda",
+    "cells": 67,
+    "sizes": {
+      "ipynb_bytes": 623997,
+      "ascii_json_bytes": 626127,
+      "all_cell_source_bytes": 582355,
+      "code_source_bytes": 575864
+    },
+    "sha256": "82d07e2bc43eae8ec0d8ef41a8de644577174c7ded665025897333e9662a12f1",
+    "runtime_sha256": "9e5ae71228878dc6acae20b2b30c6e0af9642bc64fe5df9b3e5095ee8475277f"
+  }
+]

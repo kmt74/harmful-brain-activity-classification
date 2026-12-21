@@ -1,0 +1,12 @@
+{
+  "rows": 106800,
+  "patients": 1950,
+  "eegs": 17089,
+  "spectrograms": 11138,
+  "missing_file_ids": {
+    "train_eegs": [],
+    "train_spectrograms": []
+  },
+  "quality_scan_requested": true,
+  "interpretation": "metadata similarity does not guarantee identical signal distributions or no overfitting"
+}

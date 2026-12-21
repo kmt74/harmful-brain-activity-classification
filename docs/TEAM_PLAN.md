@@ -1,3 +1,5 @@
+**Đợt 2 sau baseline:** xem [kế hoạch chạy và phân công mới](PHASE2_EXECUTION_PLAN.md). Giữ nguyên năm baseline đã hoàn thành; Tiến phụ trách B3-KL/EDA, Nhương CNN–Squeezeformer, Thảo CWT-B3, Mạnh EEG-to-image, Kiên tổng hợp/ensemble/CV với chủ model. Tất cả đợt 2 dùng KL thuần.
+
 > **Kế hoạch mới v7:** giữ nguyên 5 người/model; development val theo bệnh nhân rồi full fit đủ 106.800 dòng và nộp test ẩn. [Giao thức v7](COMPETITION_V7.md) thay các quy ước giữ test nội bộ v6 bên dưới.
 
 > **Cách chạy cho cả nhóm:** file thành viên mới mặc định MODE="all" để nối hai lượt train trong một lần Run All; file submit_ready.ipynb sinh sẵn dành cho phiên nộp chỉ suy luận. Đọc [hướng dẫn đầy đủ](KAGGLE_SETUP.md).
