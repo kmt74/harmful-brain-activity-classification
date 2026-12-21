@@ -16,6 +16,8 @@ from torch.utils.data import Dataset
 from .constants import VOTE_COLUMNS
 from .targets import normalized_votes, consensus_indices
 from .spectrogram_dataset import make_raw_tensor, normalize_spectrogram, make_dataloader
+from .phase2_data import Phase2EEGDataset
+from .phase2_models import PHASE2_MODEL_NAMES, build_phase2_model
 
 
 V7_MODEL_NAMES = ("small_cnn", "resnet18", "efficientnet_b0", "tf_efficientnetv2_b3", "convnext_tiny", "efficientnet_b2")
@@ -126,6 +128,8 @@ class V7SmallCNN(nn.Module):
 
 
 def build_competition_model(name, protocol, *, pretrained=False):
+    if name in ("eeg_to_image_b3", "cwt_b3", "cnn_squeezeformer"):
+        return build_phase2_model(name, protocol, pretrained=pretrained)
     if name not in V7_MODEL_NAMES:
         raise ValueError(f"Unsupported backbone: {name}")
     if name == "small_cnn":
@@ -154,7 +158,8 @@ def stage_rows(frame, stage):
 
 
 def v7_loader(frame, spec_dir, protocol, *, training, competition=False, num_workers=0, seed=42):
-    ds = V7SpectrogramDataset(frame, spec_dir, protocol=protocol, training=training, competition=competition)
+    dataset = Phase2EEGDataset if protocol.get("input_kind", "kaggle_spec") != "kaggle_spec" else V7SpectrogramDataset
+    ds = dataset(frame, spec_dir, protocol=protocol, training=training, competition=competition)
     return make_dataloader(ds, batch_size=protocol["batch_size"], shuffle=training,
                            num_workers=num_workers, seed=seed)
 

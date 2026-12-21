@@ -1,5 +1,7 @@
 # Khảo sát hướng mạnh cho HMS và lộ trình thí nghiệm theo phase
 
+**Phạm vi đã chốt sau khảo sát:** [đợt 2 — một loss KL, bốn cấu hình, EDA, tổng hợp và patient CV](PHASE2_EXECUTION_PLAN.md). Bộ notebook 00_phase2/07–13 đã được sinh; cần chạy Kaggle để có kết quả model. Danh sách nhiều loss/hướng bên dưới là khảo sát, không phải danh sách bắt buộc chạy.
+
 Cập nhật nguồn: **21/12/2026, Asia/Bangkok**. Đây là **khảo sát và kế hoạch nghiên cứu**, chưa phải kết quả train mới. Notebook v7 và mapping đang dùng được giữ nguyên; các phase nâng cao phải triển khai và kiểm tra riêng trước khi chạy. Không có phương pháp nào trong tài liệu được hứa sẽ thắng baseline trên phép chia của nhóm.
 
 **Khuyến nghị:** giữ năm backbone làm đối chứng; ưu tiên EEG-to-image/VIPEEGNet, biểu diễn CWT, CNN–Squeezeformer và fusion EEG–spectrogram. Thử CBraMod rồi REVE như nhánh transfer learning mới. Chỉ thêm attention/Mamba/contrastive khi đã có đối chứng hai nhánh đơn giản. Đánh giá chính bằng **KL trên sáu lớp, ngoài bệnh nhân đã dùng để fit**, đồng thời báo cáo sai số từng lớp, calibration và chi phí.

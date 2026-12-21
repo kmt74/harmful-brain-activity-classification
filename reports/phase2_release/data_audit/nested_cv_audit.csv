@@ -1,0 +1,6 @@
+outer_fold,outer_rows,outer_patients,outer_train_rows,inner_train_rows,inner_val_rows,patient_overlap,outer_consensus_classes,inner_val_consensus_classes
+0,17085,383,89715,81997,7718,0,6,6
+1,25502,386,81298,75034,6264,0,6,6
+2,21174,394,85626,77803,7823,0,6,6
+3,22141,397,84659,76002,8657,0,6,6
+4,20898,390,85902,77507,8395,0,6,6

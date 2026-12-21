@@ -1,3 +1,20 @@
+# Đợt 2: bắt đầu từ đây
+
+[Kế hoạch và hướng dẫn chạy đầy đủ](../docs/PHASE2_EXECUTION_PLAN.md). Một loss KL cho cả đợt 2; chung mapping bệnh nhân, nhãn và metric, riêng adapter đầu vào. Không ghi đè notebook đợt 1.
+
+- `00_shared_hms_phase2.ipynb`: check/template.
+- `07_tien_b3_kl_control.ipynb`: B3 input cũ, KL.
+- `08_manh_eeg_to_image_b3.ipynb`: EEG-to-image adaptation.
+- `09_thao_cwt_b3.ipynb`: Morlet CWT + B3.
+- `10_nhuong_cnn_squeezeformer.ipynb`: raw sequence adaptation.
+- `11_kien_compare_ensemble.ipynb`: so dev hoặc OOF hoàn chỉnh và equal ensemble; đặt RUN_DIRS/OOF_RUN_DIRS.
+- `12_kien_nested_patient_cv.ipynb`: recipe đã khóa, inner chọn epoch và outer đánh giá; có restore từng fold.
+- `13_shared_eda_quality.ipynb`: EDA toàn metadata, scan raw quality tùy chọn, không train mạng.
+
+Đầu tiên MODE=check, sau đó develop. Chỉ model chốt mới all/full_train. Mỗi notebook có evaluation cuối, log/checkpoint; full fit sinh submit_ready.ipynb offline. Không dùng điểm full-fit trên val cũ như kết quả ngoài mẫu.
+
+---
+
 # Notebook HMS hiện hành — v7
 
 **Bản dễ đọc 07/12/2026:** mỗi file **62 cell / khoảng 344 KB**, code không bị giấu trong runtime nén. Luồng v7, cấu hình và checksum mapping đầy đủ giữ nguyên. Tất cả mặc định USE_PRETRAINED=False để chỉ khác backbone. Đối chiếu pipeline_contract.json; giữ notebook.log/environment.json/notebook_status.json và log/checkpoint từng stage khi debug. Tải lại bộ file mới để có các cell chi tiết.

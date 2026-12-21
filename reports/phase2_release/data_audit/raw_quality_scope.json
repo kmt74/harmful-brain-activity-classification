@@ -1,0 +1,8 @@
+{
+  "windows": 200,
+  "total_windows": 106800,
+  "complete_scan": false,
+  "sampling": "fixed_seed42_uniform_window_sample",
+  "no_samples_dropped": true,
+  "no_neural_model_used": true
+}
