@@ -2,6 +2,8 @@
 
 **Kế hoạch hiện hành — v7, 06/12/2026:** [development → full-data fit → offline submission](docs/COMPETITION_V7.md).
 
+**Khảo sát mở rộng 21/12/2026:** [roadmap nghiên cứu theo phase, các hướng mạnh và tiêu chí đánh giá cuối](docs/HMS_RESEARCH_ROADMAP.md), [ma trận thí nghiệm](artifacts/hms_research_plan/experiment_plan.json), [nguồn](reports/hms_research_survey_20261221/SOURCES.md) và [dàn ý slide](reports/hms_research_survey_20261221/SLIDE_OUTLINE.md). Đây là kế hoạch bổ sung; các hướng mới chưa được tích hợp/train, không thay notebook v7 đang chạy.
+
 **Bản dễ đọc 07/12/2026:** mỗi notebook có **62 cell / khoảng 344 KB**, hiện code xử lý dữ liệu, loss, backbone, train và evaluation. Mapping nhúng được lưu gọn rồi khôi phục đúng checksum CSV cũ; cấu hình và luồng v7 giữ nguyên. Mặc định **USE_PRETRAINED=False cho mọi người** để bảng chính chỉ khác backbone. Có notebook.log, environment.json, traceback và pipeline_contract.json để debug/đối chiếu.
 Development dùng 96.067 train / 10.733 validation theo bệnh nhân; sau khi chốt epoch, **train model mới trên đủ 106.800 dòng có nhãn**. Không giữ test nội bộ; Kaggle chấm test ẩn.
 
